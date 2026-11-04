@@ -1,0 +1,470 @@
+/**
+ * Shotgun Pro - Clubhouse TV Broadcast Leaderboard Stylesheet
+ *
+ * Fullscreen 1080p & 4K broadcast layout designed for clubhouse televisions,
+ * banquet projectors, and patio monitors. Features pinned Top 5 podium cards,
+ * cycling field pagination, and sponsor ticker footer.
+ *
+ * @package Shotgun_Pro_Golf
+ */
+
+:root {
+    --tv-pine: #123e25;
+    --tv-pine-dark: #07140d;
+    --tv-card-bg: #0e2919;
+    --tv-card-border: rgba(201, 151, 56, 0.28);
+    --tv-gold: #c99738;
+    --tv-gold-light: #dfb25d;
+    --tv-gold-bg: rgba(201, 151, 56, 0.15);
+    --tv-text: #f8fafc;
+    --tv-text-muted: #94a3b8;
+    --tv-under: #e11d48;
+    --tv-over: #3b82f6;
+    --tv-even: #c99738;
+    --tv-font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --tv-font-body: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    background-color: var(--tv-pine-dark);
+    background-image: radial-gradient(circle at 50% 10%, #134228 0%, #06110a 100%);
+    color: var(--tv-text);
+    font-family: var(--tv-font-body);
+    font-size: 18px;
+    -webkit-font-smoothing: antialiased;
+}
+
+.sgp-tv-container {
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 36px 16px;
+    position: relative;
+}
+
+/* -------------------------------------------------------------------------
+ * TV Broadcast Header
+ * ------------------------------------------------------------------------- */
+.sgp-tv-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--tv-card-border);
+    margin-bottom: 20px;
+}
+
+.sgp-tv-branding {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.sgp-tv-logo {
+    height: 52px;
+    width: auto;
+}
+
+.sgp-tv-title-group h1 {
+    font-family: var(--tv-font-display);
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1.1;
+    color: #ffffff;
+    letter-spacing: -0.5px;
+}
+
+.sgp-tv-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--tv-text-muted);
+    margin-top: 4px;
+}
+
+.sgp-tv-status-cluster {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.sgp-tv-clock {
+    font-family: var(--tv-font-display);
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--tv-text-muted);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
+}
+
+.sgp-tv-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-family: var(--tv-font-display);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.sgp-tv-pill.pill-live {
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid #10b981;
+    color: #10b981;
+}
+
+.sgp-tv-pill.pill-live .pill-pulse {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 12px #10b981;
+    animation: tv-pulse 1.4s infinite;
+}
+
+.sgp-tv-pill.pill-certified {
+    background: var(--tv-gold-bg);
+    border: 1px solid var(--tv-gold);
+    color: var(--tv-gold);
+}
+
+.sgp-tv-pill.pill-closed {
+    background: rgba(100, 116, 139, 0.2);
+    border: 1px solid #64748b;
+    color: #94a3b8;
+}
+
+@keyframes tv-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+/* -------------------------------------------------------------------------
+ * Pinned Top 5 Leaders Row
+ * ------------------------------------------------------------------------- */
+.sgp-tv-top5-section {
+    margin-bottom: 24px;
+}
+
+.sgp-tv-section-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-family: var(--tv-font-display);
+    font-size: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--tv-gold);
+}
+
+.sgp-tv-top5-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+}
+
+.sgp-tv-leader-card {
+    background: var(--tv-card-bg);
+    border: 1px solid var(--tv-card-border);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 140px;
+    position: relative;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    transition: all 0.3s ease;
+}
+
+.sgp-tv-leader-card.rank-1 {
+    background: linear-gradient(145deg, #163f27 0%, #0d2818 100%);
+    border: 2px solid var(--tv-gold);
+    box-shadow: 0 10px 30px rgba(201, 151, 56, 0.25);
+}
+
+.sgp-tv-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.sgp-tv-rank-tag {
+    font-family: var(--tv-font-display);
+    font-size: 20px;
+    font-weight: 900;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: var(--tv-pine-dark);
+    color: var(--tv-gold);
+    border: 1px solid var(--tv-card-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rank-1 .sgp-tv-rank-tag {
+    background: var(--tv-gold);
+    color: #07140d;
+}
+
+.sgp-tv-thru-tag {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tv-text-muted);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.sgp-tv-team-title {
+    font-family: var(--tv-font-display);
+    font-size: 18px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sgp-tv-players-micro {
+    font-size: 13px;
+    color: var(--tv-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sgp-tv-card-bottom {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.1);
+}
+
+.sgp-tv-score-to-par {
+    font-family: var(--tv-font-display);
+    font-size: 28px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.sgp-tv-score-to-par.under { color: var(--tv-under); }
+.sgp-tv-score-to-par.over { color: var(--tv-over); }
+.sgp-tv-score-to-par.even { color: var(--tv-even); }
+
+.sgp-tv-score-total {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--tv-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------------------
+ * Cycling Field Table (Ranks 6+)
+ * ------------------------------------------------------------------------- */
+.sgp-tv-field-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sgp-tv-table-card {
+    background: var(--tv-card-bg);
+    border: 1px solid var(--tv-card-border);
+    border-radius: 14px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+}
+
+.sgp-tv-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.sgp-tv-table thead tr {
+    background: #091c11;
+    border-bottom: 1px solid var(--tv-card-border);
+}
+
+.sgp-tv-table th {
+    font-family: var(--tv-font-display);
+    font-size: 14px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--tv-gold);
+    padding: 12px 18px;
+    text-align: left;
+}
+
+.sgp-tv-table tbody tr {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    transition: background 0.15s ease;
+}
+
+.sgp-tv-table tbody tr:nth-child(even) {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.sgp-tv-table td {
+    padding: 12px 18px;
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+
+.col-pos {
+    width: 70px;
+    font-family: var(--tv-font-display);
+    font-weight: 800;
+    color: var(--tv-text-muted);
+}
+
+.col-team {
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.col-team small {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--tv-text-muted);
+    margin-top: 2px;
+}
+
+.col-hole {
+    width: 90px;
+    color: var(--tv-text-muted);
+    font-weight: 700;
+}
+
+.col-thru {
+    width: 90px;
+    font-weight: 700;
+    color: var(--tv-text);
+}
+
+.col-par {
+    width: 110px;
+    font-family: var(--tv-font-display);
+    font-weight: 900;
+    font-size: 20px;
+    text-align: right;
+}
+
+.col-tot {
+    width: 100px;
+    font-weight: 800;
+    color: var(--tv-text-muted);
+    text-align: right;
+}
+
+.sgp-fade-transition {
+    animation: tv-fade 0.45s ease-in-out;
+}
+
+@keyframes tv-fade {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+/* -------------------------------------------------------------------------
+ * Footer & Sponsor Logo Marquee
+ * ------------------------------------------------------------------------- */
+.sgp-tv-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--tv-card-border);
+    gap: 24px;
+}
+
+.sgp-tv-sponsor-strip {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 1;
+    overflow: hidden;
+}
+
+.sgp-tv-sponsor-label {
+    font-family: var(--tv-font-display);
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--tv-gold);
+    white-space: nowrap;
+}
+
+.sgp-tv-sponsors-track {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.sgp-tv-sponsor-chip {
+    background: var(--tv-card-bg);
+    border: 1px solid var(--tv-card-border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-family: var(--tv-font-display);
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sgp-tv-sponsor-tier-badge {
+    background: var(--tv-gold);
+    color: #07140d;
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.sgp-tv-page-indicator {
+    font-family: var(--tv-font-display);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--tv-text-muted);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}

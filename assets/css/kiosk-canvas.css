@@ -1,0 +1,184 @@
+/**
+ * Standalone Golf Kiosk Canvas Styles
+ *
+ * @package Shotgun_Pro_Golf
+ */
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100vh;
+    background-color: #0d2316;
+    background-image: radial-gradient(circle at 50% 0%, #15452a 0%, #0a1b11 100%);
+    color: #f8fafc;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.golf-canvas-title,
+.golf-canvas-clock,
+.golf-canvas-btn,
+.golf-canvas-live-pill {
+    font-family: 'Outfit', sans-serif;
+    letter-spacing: -0.01em;
+}
+
+.golf-canvas-clock {
+    font-variant-numeric: tabular-nums;
+}
+
+.golf-canvas-appbar {
+    position: sticky;
+    top: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 24px;
+    background: rgba(10, 27, 17, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(201, 151, 56, 0.25);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.golf-canvas-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.golf-canvas-crest {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.golf-canvas-title-wrap {
+    display: flex;
+    flex-direction: column;
+}
+
+.golf-canvas-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: 0.3px;
+}
+
+.golf-canvas-subtitle {
+    font-size: 12px;
+    color: #c99738;
+    font-weight: 500;
+}
+
+.golf-canvas-center {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.golf-canvas-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(34, 197, 94, 0.15);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    color: #4ade80;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.5px;
+}
+
+.golf-canvas-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 10px #22c55e;
+    animation: pulse-ring 2s infinite;
+}
+
+@keyframes pulse-ring {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.25); opacity: 1; }
+    100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.golf-canvas-clock {
+    font-family: monospace;
+    font-size: 14px;
+    color: #cbd5e1;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.golf-canvas-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.golf-canvas-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.golf-canvas-btn-ghost {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.golf-canvas-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+.golf-canvas-btn-exit {
+    background: transparent;
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.golf-canvas-btn-exit:hover {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.golf-canvas-content {
+    padding: 24px;
+    max-width: 1320px;
+    margin: 0 auto;
+}
+
+.golf-canvas-footer {
+    text-align: center;
+    padding: 30px 20px 40px;
+    font-size: 12px;
+    color: #64748b;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    margin-top: 40px;
+}
+
+@media (max-width: 768px) {
+    .golf-canvas-appbar {
+        padding: 10px 14px;
+    }
+    .golf-canvas-center {
+        display: none;
+    }
+    .golf-canvas-content {
+        padding: 14px 10px;
+    }
+}
