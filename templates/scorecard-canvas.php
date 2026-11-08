@@ -98,8 +98,8 @@ $shotgun_golf_pro_js_url  = SHOTGUN_PRO_GOLF_URL . 'assets/js/scorecard.js';
     <title><?php echo esc_html($shotgun_golf_pro_team_name); ?> | <?php esc_html_e('Live Scorecard', 'shotgun-golf-pro'); ?></title>
 
     <?php
-    wp_enqueue_style('shotgun-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
-    wp_enqueue_style('shotgun-pro-scorecard-css', $shotgun_golf_pro_css_url, ['shotgun-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
+    wp_enqueue_style('shotgun-golf-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
+    wp_enqueue_style('shotgun-golf-pro-scorecard-css', $shotgun_golf_pro_css_url, ['shotgun-golf-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
     wp_head();
     ?>
 </head>
@@ -274,8 +274,8 @@ $shotgun_golf_pro_js_url  = SHOTGUN_PRO_GOLF_URL . 'assets/js/scorecard.js';
 </div>
 
 <?php
-wp_enqueue_script('shotgun-pro-scorecard-js', $shotgun_golf_pro_js_url, [], SHOTGUN_PRO_GOLF_VERSION, true);
-wp_add_inline_script('shotgun-pro-scorecard-js', 'window.SGP_SCORECARD_DATA = ' . wp_json_encode($shotgun_golf_pro_scorecard_payload) . ';', 'before');
+wp_enqueue_script('shotgun-golf-pro-scorecard-js', $shotgun_golf_pro_js_url, [], SHOTGUN_PRO_GOLF_VERSION, true);
+wp_add_inline_script('shotgun-golf-pro-scorecard-js', 'window.SGP_SCORECARD_DATA = ' . wp_json_encode($shotgun_golf_pro_scorecard_payload) . ';', 'before');
 wp_footer();
 ?>
 </body>

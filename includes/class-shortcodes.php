@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
 class WP_Charity_Golf_Shortcodes {
 
     public static function init(): void {
-        // Primary Shotgun Pro Shortcodes
+        // Primary Shotgun Golf Pro Shortcodes
         add_shortcode('shotgun_pro', [__CLASS__, 'render_full_page']);
         add_shortcode('shotgun_pro_tournament', [__CLASS__, 'render_full_page']);
         add_shortcode('shotgun_pro_kiosk', [__CLASS__, 'render_frontend_dashboard']);
@@ -47,8 +47,8 @@ class WP_Charity_Golf_Shortcodes {
      * Master All-in-One Tournament Page Shortcode
      */
     public static function render_full_page(array $atts = []): string {
-        wp_enqueue_style('shotgun-pro-golf-frontend');
-        wp_enqueue_script('shotgun-pro-golf-frontend');
+        wp_enqueue_style('shotgun-golf-pro-frontend');
+        wp_enqueue_script('shotgun-golf-pro-frontend');
 
         $event_id = !empty($atts['id']) ? absint($atts['id']) : WP_Charity_Golf_CPT::get_active_event_id();
         if (!$event_id) {
@@ -95,8 +95,8 @@ class WP_Charity_Golf_Shortcodes {
      * Hero Section
      */
     public static function render_hero(array $atts = []): string {
-        wp_enqueue_style('shotgun-pro-golf-frontend');
-        wp_enqueue_script('shotgun-pro-golf-frontend');
+        wp_enqueue_style('shotgun-golf-pro-frontend');
+        wp_enqueue_script('shotgun-golf-pro-frontend');
 
         $event_id = !empty($atts['id']) ? absint($atts['id']) : WP_Charity_Golf_CPT::get_active_event_id();
         if (!$event_id) return '';
@@ -1063,8 +1063,8 @@ class WP_Charity_Golf_Shortcodes {
      * Frontend Operations Kiosk & Check-in Terminal
      */
     public static function render_frontend_dashboard(array $atts = []): string {
-        wp_enqueue_style('shotgun-pro-golf-frontend');
-        wp_enqueue_script('shotgun-pro-golf-frontend');
+        wp_enqueue_style('shotgun-golf-pro-frontend');
+        wp_enqueue_script('shotgun-golf-pro-frontend');
 
         $event_id = !empty($atts['id']) ? absint($atts['id']) : WP_Charity_Golf_CPT::get_active_event_id();
         if (!$event_id) {

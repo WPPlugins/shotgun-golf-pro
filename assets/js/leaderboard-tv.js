@@ -1,5 +1,5 @@
 /**
- * Shotgun Pro - Clubhouse TV Leaderboard Interactive Broadcast Engine
+ * Shotgun Golf Pro - Clubhouse TV Leaderboard Interactive Broadcast Engine
  *
  * Handles pinned Top 5 render, 12s cycling pagination for the field,
  * 20s ETag polling, and realtime clubhouse clock.

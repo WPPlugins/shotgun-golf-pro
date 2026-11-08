@@ -89,7 +89,7 @@ class WP_Charity_Golf_PayPal {
         if (is_wp_error($response)) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-                error_log('[Shotgun Pro PayPal] Token Request Failed: ' . $response->get_error_message());
+                error_log('[Shotgun Golf Pro PayPal] Token Request Failed: ' . $response->get_error_message());
             }
             return null;
         }
@@ -100,7 +100,7 @@ class WP_Charity_Golf_PayPal {
         if ($code !== 200 || empty($body['access_token'])) {
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-                error_log('[Shotgun Pro PayPal] Token HTTP ' . $code . ': ' . wp_remote_retrieve_body($response));
+                error_log('[Shotgun Golf Pro PayPal] Token HTTP ' . $code . ': ' . wp_remote_retrieve_body($response));
             }
             return null;
         }

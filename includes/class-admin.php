@@ -11,6 +11,8 @@ class WP_Charity_Golf_Admin {
 
     public static function init(): void {
         add_action('admin_menu', [__CLASS__, 'register_admin_menus']);
+        add_action('admin_menu', [__CLASS__, 'reorder_admin_submenu'], 999);
+        add_action('admin_head', [__CLASS__, 'output_admin_menu_styles']);
         add_action('admin_init', [__CLASS__, 'register_settings']);
 
         // Staff Check-in & Hole Assignment (Admin & Frontend Kiosk)
@@ -51,39 +53,58 @@ class WP_Charity_Golf_Admin {
         add_action('wp_ajax_golf_send_roster_reminders', [__CLASS__, 'ajax_send_roster_reminders']);
         add_action('wp_ajax_golf_dispatch_fastpasses', [__CLASS__, 'ajax_dispatch_fastpasses']);
 
+        // Email Templates Preview & Live Test Dispatcher
+        add_action('wp_ajax_golf_send_test_email', [__CLASS__, 'ajax_send_test_email']);
+        add_action('wp_ajax_golf_preview_email_template', [__CLASS__, 'ajax_preview_email_template']);
+
         // Admin Notices
         add_action('admin_notices', [__CLASS__, 'display_activation_notice']);
     }
 
     public static function register_admin_menus(): void {
-        // Backward-compatibility redirect for legacy shotgun-pro-golf page slug
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin menu page slug check.
-        if (is_admin() && isset($_GET['page']) && $_GET['page'] === 'shotgun-golf-pro') {
-            wp_safe_redirect(admin_url('admin.php?page=shotgun-pro'));
-            exit;
+        // Backward-compatibility redirect for legacy slugs
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only admin menu page slug check.
+        if (is_admin() && isset($_GET['page'])) {
+            $current_page = sanitize_text_field(wp_unslash($_GET['page']));
+            if ($current_page === 'shotgun-pro' || $current_page === 'shotgun-pro-golf') {
+                wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro'));
+                exit;
+            }
+            if ($current_page === 'shotgun-pro-wizard') {
+                $redirect_url = admin_url('admin.php?page=shotgun-golf-pro-wizard');
+                if (isset($_GET['step'])) {
+                    $redirect_url = add_query_arg('step', absint($_GET['step']), $redirect_url);
+                }
+                if (isset($_GET['event_id'])) {
+                    $redirect_url = add_query_arg('event_id', absint($_GET['event_id']), $redirect_url);
+                }
+                wp_safe_redirect($redirect_url);
+                exit;
+            }
         }
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
         add_menu_page(
-            __('Shotgun Pro', 'shotgun-golf-pro'),
-            __('Shotgun Pro', 'shotgun-golf-pro'),
+            __('Shotgun Golf Pro', 'shotgun-golf-pro'),
+            __('Shotgun Golf Pro', 'shotgun-golf-pro'),
             'manage_options',
-            'shotgun-pro',
+            'shotgun-golf-pro',
             [__CLASS__, 'render_dashboard_page'],
             'dashicons-flag',
             26
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Dashboard', 'shotgun-golf-pro'),
             __('Dashboard', 'shotgun-golf-pro'),
             'manage_options',
-            'shotgun-pro',
+            'shotgun-golf-pro',
             [__CLASS__, 'render_dashboard_page']
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Tournament Details', 'shotgun-golf-pro'),
             __('Tournament Details', 'shotgun-golf-pro'),
             'manage_options',
@@ -92,7 +113,7 @@ class WP_Charity_Golf_Admin {
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Packages & Pricing', 'shotgun-golf-pro'),
             __('Packages & Pricing', 'shotgun-golf-pro'),
             'manage_options',
@@ -101,7 +122,7 @@ class WP_Charity_Golf_Admin {
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Roster & Check-In', 'shotgun-golf-pro'),
             __('Roster & Check-In', 'shotgun-golf-pro'),
             'manage_options',
@@ -110,7 +131,7 @@ class WP_Charity_Golf_Admin {
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Scores & Awards', 'shotgun-golf-pro'),
             __('Scores & Awards', 'shotgun-golf-pro'),
             'manage_options',
@@ -119,7 +140,7 @@ class WP_Charity_Golf_Admin {
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Reports & Exports', 'shotgun-golf-pro'),
             __('Reports & Exports', 'shotgun-golf-pro'),
             'manage_options',
@@ -128,13 +149,160 @@ class WP_Charity_Golf_Admin {
         );
 
         add_submenu_page(
-            'shotgun-pro',
+            'shotgun-golf-pro',
             __('Settings', 'shotgun-golf-pro'),
             __('Settings', 'shotgun-golf-pro'),
             'manage_options',
             'golf-settings',
             [__CLASS__, 'render_settings_page']
         );
+    }
+
+    /**
+     * Reorder Shotgun Golf Pro admin submenu items according to tournament organizer lifecycle.
+     * Hooks into admin_menu at priority 999 so all CPTs, wizard, and core submenus are registered.
+     */
+    public static function reorder_admin_submenu(): void {
+        global $submenu;
+
+        $menu_key = !empty($submenu['shotgun-golf-pro']) ? 'shotgun-golf-pro' : (!empty($submenu['shotgun-pro']) ? 'shotgun-pro' : null);
+        if (!$menu_key || !is_array($submenu[$menu_key])) {
+            return;
+        }
+
+        // Determine if any golf tournaments exist
+        $has_events = false;
+        $event_counts = wp_count_posts('golf_event');
+        if (!empty($event_counts)) {
+            foreach ((array) $event_counts as $status => $count) {
+                if ($status !== 'trash' && (int) $count > 0) {
+                    $has_events = true;
+                    break;
+                }
+            }
+        }
+
+        // Desired slug order & lifecycle group dividers
+        if ($has_events) {
+            $desired_order = [
+                'shotgun-golf-pro',                     // 1. Dashboard
+                'shotgun-pro',                          // 1b. Legacy Dashboard fallback
+                'edit.php?post_type=golf_event',        // 2. All Tournaments (Divider)
+                'golf-edit-tournament',                 // 3. Tournament Details
+                'golf-packages',                        // 4. Packages & Pricing
+                'edit.php?post_type=golf_registration', // 5. Registrations (Divider)
+                'edit.php?post_type=golf_sponsor',      // 6. Sponsors
+                'golf-roster-checkin',                  // 7. Roster & Check-In (Divider)
+                'golf-scores-awards',                   // 8. Scores & Awards
+                'golf-reports-exports',                 // 9. Reports & Exports (Divider)
+                'golf-settings',                        // 10. Settings
+                'shotgun-golf-pro-wizard',              // 11. Quick-Start Wizard (Divider)
+                'shotgun-pro-wizard',                   // 11b. Legacy Wizard fallback
+            ];
+            $divider_slugs = [
+                'edit.php?post_type=golf_event',
+                'edit.php?post_type=golf_registration',
+                'golf-roster-checkin',
+                'golf-reports-exports',
+                'shotgun-golf-pro-wizard',
+                'shotgun-pro-wizard',
+            ];
+        } else {
+            $desired_order = [
+                'shotgun-golf-pro',                     // 1. Dashboard
+                'shotgun-pro',                          // 1b. Legacy Dashboard fallback
+                'shotgun-golf-pro-wizard',              // 2. Quick-Start Wizard (prominent for new users)
+                'shotgun-pro-wizard',                   // 2b. Legacy Wizard fallback
+                'edit.php?post_type=golf_event',        // 3. All Tournaments (Divider)
+                'golf-edit-tournament',                 // 4. Tournament Details
+                'golf-packages',                        // 5. Packages & Pricing
+                'edit.php?post_type=golf_registration', // 6. Registrations (Divider)
+                'edit.php?post_type=golf_sponsor',      // 7. Sponsors
+                'golf-roster-checkin',                  // 8. Roster & Check-In (Divider)
+                'golf-scores-awards',                   // 9. Scores & Awards
+                'golf-reports-exports',                 // 10. Reports & Exports (Divider)
+                'golf-settings',                        // 11. Settings
+            ];
+            $divider_slugs = [
+                'edit.php?post_type=golf_event',
+                'edit.php?post_type=golf_registration',
+                'golf-roster-checkin',
+                'golf-reports-exports',
+            ];
+        }
+
+        // Map existing submenu items by slug ($item[2])
+        $indexed_items = [];
+        $unmatched = [];
+        foreach ($submenu[$menu_key] as $item) {
+            $slug = $item[2] ?? '';
+            if ($slug !== '') {
+                $indexed_items[$slug] = $item;
+            } else {
+                $unmatched[] = $item;
+            }
+        }
+
+        // Enforce order, labels, and divider CSS classes
+        $sorted_submenu = [];
+        foreach ($desired_order as $slug) {
+            if (!isset($indexed_items[$slug])) {
+                continue;
+            }
+
+            $item = $indexed_items[$slug];
+
+            // Explicitly synchronize approved labels
+            if ($slug === 'edit.php?post_type=golf_event') {
+                $item[0] = __('All Tournaments', 'shotgun-golf-pro');
+            } elseif ($slug === 'edit.php?post_type=golf_registration') {
+                $item[0] = __('Registrations', 'shotgun-golf-pro');
+            }
+
+            // Apply divider class if this item starts a lifecycle group
+            if (in_array($slug, $divider_slugs, true)) {
+                $classes = isset($item[4]) ? trim($item[4]) : '';
+                if (strpos($classes, 'sgp-menu-divider') === false) {
+                    $item[4] = trim($classes . ' sgp-menu-divider');
+                }
+            }
+
+            $sorted_submenu[] = $item;
+            unset($indexed_items[$slug]);
+        }
+
+        // Append any unexpected or third-party items so nothing is lost
+        foreach ($indexed_items as $remaining_item) {
+            $sorted_submenu[] = $remaining_item;
+        }
+        foreach ($unmatched as $remaining_item) {
+            $sorted_submenu[] = $remaining_item;
+        }
+
+        $submenu[$menu_key] = $sorted_submenu;
+        if ($menu_key !== 'shotgun-golf-pro') {
+            $submenu['shotgun-golf-pro'] = $sorted_submenu;
+        }
+    }
+
+    /**
+     * Render global admin CSS rules for Shotgun Golf Pro menu dividers.
+     */
+    public static function output_admin_menu_styles(): void {
+        ?>
+        <style id="sgp-admin-menu-styles">
+            #adminmenu .toplevel_page_shotgun-golf-pro .wp-submenu li.sgp-menu-divider,
+            #adminmenu .toplevel_page_shotgun-pro .wp-submenu li.sgp-menu-divider {
+                border-top: 1px solid rgba(255, 255, 255, 0.12);
+                margin-top: 4px;
+                padding-top: 4px;
+            }
+            .admin-color-light #adminmenu .toplevel_page_shotgun-golf-pro .wp-submenu li.sgp-menu-divider,
+            .admin-color-light #adminmenu .toplevel_page_shotgun-pro .wp-submenu li.sgp-menu-divider {
+                border-top-color: rgba(0, 0, 0, 0.12);
+            }
+        </style>
+        <?php
     }
 
     public static function register_settings(): void {
@@ -191,9 +359,11 @@ class WP_Charity_Golf_Admin {
         $sanitized['public_page_id']            = absint($input['public_page_id'] ?? 0);
         $sanitized['kiosk_page_id']             = absint($input['kiosk_page_id'] ?? 0);
         $sanitized['tax_org_name']              = sanitize_text_field($input['tax_org_name'] ?? '');
+        $sanitized['email_logo_url']            = esc_url_raw($input['email_logo_url'] ?? '');
         $sanitized['tax_ein']                   = sanitize_text_field($input['tax_ein'] ?? '');
         $sanitized['tax_fmv_per_golfer']        = floatval($input['tax_fmv_per_golfer'] ?? 100.00);
         $sanitized['tax_disclosure_notes']      = sanitize_textarea_field($input['tax_disclosure_notes'] ?? '');
+        $sanitized['attach_pdf_receipt']        = !empty($input['attach_pdf_receipt']) ? 1 : 0;
 
         // Committee Email Notifications
         $sanitized['notification_emails']           = sanitize_textarea_field($input['notification_emails'] ?? '');
@@ -323,36 +493,72 @@ class WP_Charity_Golf_Admin {
                     </p>
                 </div>
             <?php else: ?>
-                <div class="wp-golf-header-card">
-                    <div class="wp-golf-event-info">
-                        <h2><?php echo esc_html($event->post_title); ?></h2>
-                        <p class="wp-golf-meta-p">
-                            <strong><?php esc_html_e('Date:', 'shotgun-golf-pro'); ?></strong> <?php echo esc_html($date ? gmdate('l, F j, Y', strtotime($date)) : 'TBD'); ?> &nbsp;|&nbsp;
-                            <strong><?php esc_html_e('Venue:', 'shotgun-golf-pro'); ?></strong> <?php echo esc_html($course ?: 'TBD'); ?> &nbsp;|&nbsp;
-                            <strong><?php esc_html_e('Status:', 'shotgun-golf-pro'); ?></strong> <span class="badge badge-<?php echo esc_attr($status); ?>" style="background:#123e25; color:#ffd700;"><?php echo esc_html(strtoupper($status)); ?></span>
-                        </p>
-                        <div class="wp-golf-kiosk-pin-badge" style="margin-top:12px; display:inline-flex; align-items:center; gap:8px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:6px 12px;">
-                            <span class="dashicons dashicons-lock" style="color:#123e25; font-size:16px; width:16px; height:16px; margin-top:2px;"></span>
-                            <span style="font-weight:600; font-size:13px; color:#334155;"><?php esc_html_e('Volunteer Kiosk PIN:', 'shotgun-golf-pro'); ?></span>
-                            <code id="adminKioskPinValue" data-pin="<?php echo esc_attr($current_pin); ?>" style="font-family:monospace; font-size:15px; font-weight:700; letter-spacing:3px; background:#ffffff; border:1px solid #cbd5e1; padding:2px 8px; border-radius:4px; color:#0f172a; min-width:52px; text-align:center;">••••</code>
-                            <button type="button" class="button button-small" id="btnToggleKioskPin" title="<?php esc_attr_e('Show / Hide PIN', 'shotgun-golf-pro'); ?>">
-                                <span class="dashicons dashicons-visibility" style="margin-top:3px;"></span>
-                            </button>
-                            <button type="button" class="button button-small" id="btnCopyKioskPin" title="<?php esc_attr_e('Copy PIN to clipboard', 'shotgun-golf-pro'); ?>">
-                                <span class="dashicons dashicons-admin-page" style="margin-top:3px;"></span>
-                            </button>
-                            <button type="button" class="button button-small" id="btnResetKioskPin" title="<?php esc_attr_e('Reset or change PIN', 'shotgun-golf-pro'); ?>" style="color:#b45309;">
-                                <span class="dashicons dashicons-update" style="margin-top:3px;"></span> <?php esc_html_e('Reset', 'shotgun-golf-pro'); ?>
-                            </button>
-                            <span id="kioskPinCopyFeedback" style="display:none; color:#15803d; font-weight:600; font-size:12px;">✓ <?php esc_html_e('Copied!', 'shotgun-golf-pro'); ?></span>
+                <div class="wp-golf-header-card wp-golf-dashboard-header">
+                    <!-- Top Row: Event Identity & Primary Live Actions -->
+                    <div class="wp-golf-header-top">
+                        <div class="wp-golf-title-meta">
+                            <div class="wp-golf-title-badge-row">
+                                <h2 class="wp-golf-event-title"><?php echo esc_html($event->post_title); ?></h2>
+                                <span class="wp-golf-status-badge status-<?php echo esc_attr(strtolower($status)); ?>">
+                                    <span class="status-dot"></span>
+                                    <?php echo esc_html(strtoupper($status)); ?>
+                                </span>
+                            </div>
+                            <p class="wp-golf-meta-p">
+                                <span class="wp-golf-meta-item">
+                                    <span class="dashicons dashicons-calendar-alt"></span>
+                                    <strong><?php esc_html_e('Date:', 'shotgun-golf-pro'); ?></strong> <?php echo esc_html($date ? gmdate('l, F j, Y', strtotime($date)) : 'TBD'); ?>
+                                </span>
+                                <span class="wp-golf-meta-sep">•</span>
+                                <span class="wp-golf-meta-item">
+                                    <span class="dashicons dashicons-location"></span>
+                                    <strong><?php esc_html_e('Venue:', 'shotgun-golf-pro'); ?></strong> <?php echo esc_html($course ?: 'TBD'); ?>
+                                </span>
+                            </p>
+                        </div>
+                        <div class="wp-golf-header-primary-actions">
+                            <a href="<?php echo esc_url(WP_Charity_Golf_CPT::get_frontend_dashboard_url()); ?>" target="_blank" class="button button-primary wp-golf-btn-kiosk">
+                                <span class="dashicons dashicons-tablet"></span>
+                                <?php esc_html_e('Launch Frontend Kiosk', 'shotgun-golf-pro'); ?>
+                            </a>
+                            <a href="<?php echo esc_url($public_url); ?>" target="_blank" class="button button-secondary">
+                                <span class="dashicons dashicons-external"></span>
+                                <?php esc_html_e('Public Tournament Page', 'shotgun-golf-pro'); ?>
+                            </a>
                         </div>
                     </div>
-                    <div class="wp-golf-header-actions">
-                        <a href="<?php echo esc_url(WP_Charity_Golf_CPT::get_frontend_dashboard_url()); ?>" target="_blank" class="button button-primary" style="background:#123e25; border-color:#0d2c1a;"><span class="dashicons dashicons-tablet" style="margin-top:4px;"></span> <?php esc_html_e('Launch Frontend Kiosk', 'shotgun-golf-pro'); ?></a>
-                        <a href="<?php echo esc_url($public_url); ?>" target="_blank" class="button button-secondary"><span class="dashicons dashicons-external" style="margin-top:4px;"></span> <?php esc_html_e('Public Tournament Page', 'shotgun-golf-pro'); ?></a>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&event_id=' . $active_id)); ?>" class="button button-secondary"><span class="dashicons dashicons-welcome-learn-more" style="margin-top:4px;"></span> <?php esc_html_e('Setup Wizard', 'shotgun-golf-pro'); ?></a>
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=golf-packages')); ?>" class="button button-secondary"><span class="dashicons dashicons-tag" style="margin-top:4px;"></span> <?php esc_html_e('Packages & Pricing', 'shotgun-golf-pro'); ?></a>
-                        <a href="#edit-tournament" class="button button-secondary"><span class="dashicons dashicons-edit" style="margin-top:4px;"></span> <?php esc_html_e('Edit Event Details', 'shotgun-golf-pro'); ?></a>
+
+                    <!-- Bottom Row: Volunteer Kiosk Security & Operational Shortcuts -->
+                    <div class="wp-golf-header-bottom">
+                        <div class="wp-golf-kiosk-pin-badge">
+                            <span class="dashicons dashicons-lock pin-lock-icon"></span>
+                            <span class="pin-label"><?php esc_html_e('Volunteer Kiosk PIN:', 'shotgun-golf-pro'); ?></span>
+                            <code id="adminKioskPinValue" data-pin="<?php echo esc_attr($current_pin); ?>">••••</code>
+                            <button type="button" class="button button-small" id="btnToggleKioskPin" title="<?php esc_attr_e('Show / Hide PIN', 'shotgun-golf-pro'); ?>">
+                                <span class="dashicons dashicons-visibility"></span>
+                            </button>
+                            <button type="button" class="button button-small" id="btnCopyKioskPin" title="<?php esc_attr_e('Copy PIN to clipboard', 'shotgun-golf-pro'); ?>">
+                                <span class="dashicons dashicons-admin-page"></span>
+                            </button>
+                            <button type="button" class="button button-small btn-reset-pin" id="btnResetKioskPin" title="<?php esc_attr_e('Reset or change PIN', 'shotgun-golf-pro'); ?>">
+                                <span class="dashicons dashicons-update"></span> <?php esc_html_e('Reset', 'shotgun-golf-pro'); ?>
+                            </button>
+                            <span id="kioskPinCopyFeedback" style="display:none;" class="pin-copy-feedback">✓ <?php esc_html_e('Copied!', 'shotgun-golf-pro'); ?></span>
+                        </div>
+                        <div class="wp-golf-header-secondary-actions">
+                            <a href="#edit-tournament" class="button button-secondary">
+                                <span class="dashicons dashicons-edit"></span>
+                                <?php esc_html_e('Edit Event Details', 'shotgun-golf-pro'); ?>
+                            </a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=golf-packages')); ?>" class="button button-secondary">
+                                <span class="dashicons dashicons-tag"></span>
+                                <?php esc_html_e('Packages & Pricing', 'shotgun-golf-pro'); ?>
+                            </a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&event_id=' . $active_id)); ?>" class="button button-secondary">
+                                <span class="dashicons dashicons-welcome-learn-more"></span>
+                                <?php esc_html_e('Setup Wizard', 'shotgun-golf-pro'); ?>
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -553,7 +759,7 @@ class WP_Charity_Golf_Admin {
                             </form>
                         <?php else : ?>
                             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:12px; margin-top:10px;">
-                                <p style="margin:0 0 10px 0; color:#475569; font-size:13px;"><?php esc_html_e('Save hours of setup every year. Instantly duplicate tournament packages, sponsor tiers, course information, and schedules into next season with 1-click in Shotgun Pro.', 'shotgun-golf-pro'); ?></p>
+                                <p style="margin:0 0 10px 0; color:#475569; font-size:13px;"><?php esc_html_e('Save hours of setup every year. Instantly duplicate tournament packages, sponsor tiers, course information, and schedules into next season with 1-click in Shotgun Golf Pro.', 'shotgun-golf-pro'); ?></p>
                                 <a href="<?php echo esc_url(Shotgun_Pro_Gate::get_upgrade_url()); ?>" class="button button-primary" style="background:#0f172a; border-color:#0f172a;">
                                     <span class="dashicons dashicons-lock" style="font-size:14px; line-height:26px;"></span> <?php esc_html_e('Unlock 1-Click Cloner in Pro', 'shotgun-golf-pro'); ?>
                                 </a>
@@ -1409,8 +1615,8 @@ class WP_Charity_Golf_Admin {
                 <?php
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                 echo Shotgun_Pro_Gate::render_upgrade_card(
-                    esc_html__('Clubhouse Manifest Exports Require Shotgun Pro', 'shotgun-golf-pro'),
-                    esc_html__('Upgrade to Shotgun Pro to export Pro Shop cart staging manifests, hole sponsor sign printing lists with vector logos, and full 501(c)(3) Quid Pro Quo tax audits.', 'shotgun-golf-pro'),
+                    esc_html__('Clubhouse Manifest Exports Require Shotgun Golf Pro', 'shotgun-golf-pro'),
+                    esc_html__('Upgrade to Shotgun Golf Pro to export Pro Shop cart staging manifests, hole sponsor sign printing lists with vector logos, and full 501(c)(3) Quid Pro Quo tax audits.', 'shotgun-golf-pro'),
                     esc_html__('PRO FEATURE', 'shotgun-golf-pro')
                 ); ?>
             <?php endif; ?>
@@ -1499,11 +1705,257 @@ class WP_Charity_Golf_Admin {
     /**
      * Render Settings Screen
      */
+    /**
+     * AJAX: Render email template preview HTML
+     */
+    public static function ajax_preview_email_template(): void {
+        $nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? ''));
+        if (!wp_verify_nonce($nonce, 'wp_golf_admin_nonce')) {
+            wp_send_json_error(['message' => __('Security verification failed.', 'shotgun-golf-pro')], 403);
+        }
+        if (!self::is_staff_authorized()) {
+            wp_send_json_error(['message' => __('Unauthorized.', 'shotgun-golf-pro')], 403);
+        }
+
+        $template_key = sanitize_key(wp_unslash($_POST['template_key'] ?? 'registration_confirmation'));
+        $event_id     = absint(wp_unslash($_POST['event_id'] ?? 0)) ?: WP_Charity_Golf_CPT::get_active_event_id();
+
+        if (!class_exists('WP_Charity_Golf_Email')) {
+            wp_send_json_error(['message' => __('Email engine unavailable.', 'shotgun-golf-pro')], 500);
+        }
+
+        $preview = WP_Charity_Golf_Email::render_template_preview($template_key, $event_id);
+        $defs    = WP_Charity_Golf_Email::get_template_definitions();
+        $preview['recipient'] = $defs[$template_key]['recipient'] ?? '';
+
+        wp_send_json_success($preview);
+    }
+
+    /**
+     * AJAX: Dispatch test email
+     */
+    public static function ajax_send_test_email(): void {
+        $nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? ''));
+        if (!wp_verify_nonce($nonce, 'wp_golf_admin_nonce')) {
+            wp_send_json_error(['message' => __('Security verification failed.', 'shotgun-golf-pro')], 403);
+        }
+        if (!self::is_staff_authorized()) {
+            wp_send_json_error(['message' => __('Unauthorized.', 'shotgun-golf-pro')], 403);
+        }
+
+        $template_key = sanitize_key(wp_unslash($_POST['template_key'] ?? 'registration_confirmation'));
+        $recipient    = sanitize_email(wp_unslash($_POST['recipient'] ?? ''));
+        $event_id     = absint(wp_unslash($_POST['event_id'] ?? 0)) ?: WP_Charity_Golf_CPT::get_active_event_id();
+
+        if (empty($recipient) || !is_email($recipient)) {
+            wp_send_json_error(['message' => __('Please enter a valid recipient email address.', 'shotgun-golf-pro')], 400);
+        }
+
+        if (!class_exists('WP_Charity_Golf_Email')) {
+            wp_send_json_error(['message' => __('Email engine unavailable.', 'shotgun-golf-pro')], 500);
+        }
+
+        $sent = WP_Charity_Golf_Email::send_test_email($template_key, $recipient, $event_id);
+        $defs = WP_Charity_Golf_Email::get_template_definitions();
+        $name = $defs[$template_key]['name'] ?? $template_key;
+
+        if ($sent) {
+            wp_send_json_success([
+                /* translators: 1: template name, 2: recipient email */
+                'message' => sprintf(__('Test email for "%1$s" dispatched to %2$s.', 'shotgun-golf-pro'), $name, $recipient),
+            ]);
+        } else {
+            wp_send_json_error(['message' => __('Failed to dispatch test email via wp_mail().', 'shotgun-golf-pro')], 500);
+        }
+    }
+
     public static function render_settings_page(): void {
         $settings = get_option('shotgun_pro_golf_settings', []);
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $current_tab = isset($_GET['tab']) ? sanitize_text_field(wp_unslash($_GET['tab'])) : 'general';
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
         ?>
         <div class="wrap wp-golf-admin-wrap">
             <h1><span class="dashicons dashicons-admin-settings"></span> <?php esc_html_e('Golf Tournament Settings', 'shotgun-golf-pro'); ?></h1>
+
+            <h2 class="nav-tab-wrapper" style="margin-bottom:20px;">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=golf-settings&tab=general')); ?>" class="nav-tab <?php echo $current_tab === 'general' ? 'nav-tab-active' : ''; ?>">
+                    <span class="dashicons dashicons-admin-generic" style="margin-top:3px;"></span> <?php esc_html_e('General & Financial Settings', 'shotgun-golf-pro'); ?>
+                </a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=golf-settings&tab=emails')); ?>" class="nav-tab <?php echo $current_tab === 'emails' ? 'nav-tab-active' : ''; ?>">
+                    <span class="dashicons dashicons-email-alt" style="margin-top:3px;"></span> <?php esc_html_e('Email Templates & Testing', 'shotgun-golf-pro'); ?>
+                </a>
+            </h2>
+
+            <?php if ($current_tab === 'emails'): ?>
+                <div class="sg-email-templates-console" style="margin-top:15px;">
+                    <!-- Control Bar Card -->
+                    <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:20px 24px; box-shadow:0 1px 3px rgba(0,0,0,0.05); margin-bottom:20px;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
+                            <div style="flex:1; min-width:300px;">
+                                <label for="golfEmailTemplateSelect" style="display:block; font-weight:700; font-size:13px; color:#1e293b; margin-bottom:6px;">
+                                    <?php esc_html_e('Select Email Template to Preview:', 'shotgun-golf-pro'); ?>
+                                </label>
+                                <select id="golfEmailTemplateSelect" style="width:100%; max-width:480px; font-size:14px; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+                                    <optgroup label="<?php esc_attr_e('Donor & Golfer Communications', 'shotgun-golf-pro'); ?>">
+                                        <option value="registration_confirmation"><?php esc_html_e('Registration Confirmation & 501(c)(3) Tax Receipt', 'shotgun-golf-pro'); ?></option>
+                                        <option value="check_cleared_receipt"><?php esc_html_e('Payment Cleared & Official 501(c)(3) Receipt', 'shotgun-golf-pro'); ?></option>
+                                        <option value="golfer_fastpass"><?php esc_html_e('Tournament Morning FastPass & Starting Hole Ticket', 'shotgun-golf-pro'); ?></option>
+                                    </optgroup>
+                                    <optgroup label="<?php esc_attr_e('Team Captain Tools', 'shotgun-golf-pro'); ?>">
+                                        <option value="captain_roster_reminder"><?php esc_html_e('Team Captain Roster & Polo Cut-Off Reminder', 'shotgun-golf-pro'); ?></option>
+                                    </optgroup>
+                                    <optgroup label="<?php esc_attr_e('Standby Waitlist Queue', 'shotgun-golf-pro'); ?>">
+                                        <option value="waitlist_confirmation"><?php esc_html_e('Standby Priority Waitlist Queue Confirmation', 'shotgun-golf-pro'); ?></option>
+                                        <option value="waitlist_promotion"><?php esc_html_e('Waitlist Spot Release & 48-Hour Checkout Invite', 'shotgun-golf-pro'); ?></option>
+                                    </optgroup>
+                                    <optgroup label="<?php esc_attr_e('Committee & Organizer Alerts', 'shotgun-golf-pro'); ?>">
+                                        <option value="organizer_registration_alert"><?php esc_html_e('Committee Alert: New Registration / Sponsor', 'shotgun-golf-pro'); ?></option>
+                                        <option value="organizer_waitlist_alert"><?php esc_html_e('Committee Alert: New Standby Queue Entry', 'shotgun-golf-pro'); ?></option>
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                            <!-- Device Viewport Toggle -->
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span style="font-size:12px; font-weight:700; color:#64748b; text-transform:uppercase; margin-right:4px;">
+                                    <?php esc_html_e('Device View:', 'shotgun-golf-pro'); ?>
+                                </span>
+                                <button type="button" class="button btn-email-viewport active" data-width="600" style="font-weight:600;">
+                                    <span class="dashicons dashicons-desktop" style="margin-top:3px;"></span> <?php esc_html_e('Desktop (600px)', 'shotgun-golf-pro'); ?>
+                                </button>
+                                <button type="button" class="button btn-email-viewport" data-width="380" style="font-weight:600;">
+                                    <span class="dashicons dashicons-smartphone" style="margin-top:3px;"></span> <?php esc_html_e('Mobile (380px)', 'shotgun-golf-pro'); ?>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Live Test Dispatcher Row -->
+                        <div style="margin-top:18px; padding-top:16px; border-top:1px solid #f1f5f9; display:flex; align-items:center; flex-wrap:wrap; gap:12px;">
+                            <div style="font-weight:700; font-size:13px; color:#1e293b;">
+                                <span class="dashicons dashicons-email-alt" style="color:#c99738; margin-top:2px;"></span>
+                                <?php esc_html_e('Live Test Dispatch:', 'shotgun-golf-pro'); ?>
+                            </div>
+                            <input type="email" id="golfTestEmailRecipient" value="<?php echo esc_attr(wp_get_current_user()->user_email); ?>" class="regular-text" style="width:260px;" placeholder="admin@example.com">
+                            <button type="button" id="btnGolfSendTestEmail" class="button button-primary" style="background:#123e25; border-color:#0d2818; font-weight:700; padding:4px 16px;">
+                                <?php esc_html_e('Send Test to Me', 'shotgun-golf-pro'); ?>
+                            </button>
+                            <a href="<?php echo esc_url(admin_url('admin-ajax.php?action=golf_download_sample_tax_receipt_pdf')); ?>" class="button button-secondary" target="_blank" style="font-weight:600;">
+                                <span class="dashicons dashicons-pdf" style="margin-top:3px; color:#b91c1c;"></span> <?php esc_html_e('Download Sample PDF Receipt', 'shotgun-golf-pro'); ?>
+                            </a>
+                            <span id="golfTestEmailSpinner" class="spinner" style="float:none; margin:0 4px;"></span>
+                            <span id="golfTestEmailNotice" style="font-size:13px; font-weight:600;"></span>
+                        </div>
+                    </div>
+
+                    <!-- Template Metadata Card -->
+                    <div id="golfTemplateMetaCard" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 18px; margin-bottom:20px; font-size:13px; color:#475569;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                            <div>
+                                <strong><?php esc_html_e('Subject Line:', 'shotgun-golf-pro'); ?></strong> <span id="golfPreviewSubject" style="color:#0f172a; font-weight:600;"></span>
+                            </div>
+                            <div>
+                                <span id="golfPreviewRecipientBadge" style="display:inline-block; background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; font-size:11px; font-weight:700; text-transform:uppercase; padding:2px 10px; border-radius:12px;"></span>
+                            </div>
+                        </div>
+                        <div id="golfPreviewDesc" style="font-size:12px; color:#64748b;"></div>
+                    </div>
+
+                    <!-- Responsive Iframe Frame -->
+                    <div id="golfEmailPreviewWrapper" style="background:#e2e8f0; padding:24px 12px; border-radius:12px; border:1px solid #cbd5e1; text-align:center;">
+                        <iframe id="golfEmailPreviewFrame" style="width:600px; height:850px; background:#f4f6f8; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 8px 24px rgba(15,23,42,0.12); margin:0 auto; display:block; transition:width 0.25s ease;" frameborder="0"></iframe>
+                    </div>
+                </div>
+
+                <script>
+                jQuery(document).ready(function($) {
+                    var adminNonce = <?php echo wp_json_encode(wp_create_nonce('wp_golf_admin_nonce')); ?>;
+                    var ajaxUrl = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+                    var activeEventId = <?php echo (int) WP_Charity_Golf_CPT::get_active_event_id(); ?>;
+
+                    function loadTemplatePreview(templateKey) {
+                        $('#golfPreviewSubject').text('Loading preview...');
+                        $('#golfPreviewDesc').text('');
+                        
+                        $.post(ajaxUrl, {
+                            action: 'golf_preview_email_template',
+                            nonce: adminNonce,
+                            template_key: templateKey,
+                            event_id: activeEventId
+                        }, function(res) {
+                            if (res && res.success && res.data) {
+                                $('#golfPreviewSubject').text(res.data.subject || '');
+                                $('#golfPreviewDesc').text(res.data.description || '');
+                                $('#golfPreviewRecipientBadge').text(res.data.recipient || 'Recipient');
+                                
+                                var frame = document.getElementById('golfEmailPreviewFrame');
+                                if (frame) {
+                                    frame.srcdoc = res.data.html || '';
+                                }
+                            } else {
+                                $('#golfPreviewSubject').text('Error loading preview');
+                            }
+                        }).fail(function() {
+                            $('#golfPreviewSubject').text('Network error loading preview');
+                        });
+                    }
+
+                    // Initial load
+                    loadTemplatePreview($('#golfEmailTemplateSelect').val());
+
+                    // Switch template
+                    $('#golfEmailTemplateSelect').on('change', function() {
+                        loadTemplatePreview($(this).val());
+                    });
+
+                    // Viewport toggle
+                    $('.btn-email-viewport').on('click', function() {
+                        $('.btn-email-viewport').removeClass('active button-primary');
+                        $(this).addClass('active button-primary');
+                        var width = $(this).data('width');
+                        $('#golfEmailPreviewFrame').css('width', width + 'px');
+                    });
+
+                    // Send Test Email
+                    $('#btnGolfSendTestEmail').on('click', function() {
+                        var $btn = $(this);
+                        var recipient = $('#golfTestEmailRecipient').val().trim();
+                        var templateKey = $('#golfEmailTemplateSelect').val();
+                        var $notice = $('#golfTestEmailNotice');
+                        var $spinner = $('#golfTestEmailSpinner');
+
+                        if (!recipient) {
+                            $notice.css('color', '#b91c1c').text('<?php echo esc_js(__('Please enter an email address.', 'shotgun-golf-pro')); ?>');
+                            return;
+                        }
+
+                        $btn.prop('disabled', true);
+                        $spinner.addClass('is-active');
+                        $notice.css('color', '#475569').text('<?php echo esc_js(__('Dispatching test email...', 'shotgun-golf-pro')); ?>');
+
+                        $.post(ajaxUrl, {
+                            action: 'golf_send_test_email',
+                            nonce: adminNonce,
+                            template_key: templateKey,
+                            recipient: recipient,
+                            event_id: activeEventId
+                        }, function(res) {
+                            $btn.prop('disabled', false);
+                            $spinner.removeClass('is-active');
+                            if (res && res.success) {
+                                $notice.css('color', '#15803d').text('✓ ' + (res.data.message || 'Test email dispatched!'));
+                            } else {
+                                $notice.css('color', '#b91c1c').text('✕ ' + (res.data.message || 'Failed to dispatch email.'));
+                            }
+                        }).fail(function() {
+                            $btn.prop('disabled', false);
+                            $spinner.removeClass('is-active');
+                            $notice.css('color', '#b91c1c').text('✕ <?php echo esc_js(__('Server error occurred.', 'shotgun-golf-pro')); ?>');
+                        });
+                    });
+                });
+                </script>
+            <?php else: ?>
 
             <?php
             $can_online = Shotgun_Pro_Gate::can_accept_online_payments();
@@ -1865,6 +2317,13 @@ class WP_Charity_Golf_Admin {
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><?php esc_html_e('Organization Logo URL (for Emails)', 'shotgun-golf-pro'); ?></th>
+                        <td>
+                            <input type="url" name="shotgun_pro_golf_settings[email_logo_url]" value="<?php echo esc_url($settings['email_logo_url'] ?? ''); ?>" class="large-text" placeholder="https://example.org/wp-content/uploads/logo.png">
+                            <p class="description"><?php esc_html_e('Optional logo displayed at the top of official tax receipts and tournament emails. If blank, the organization legal name is displayed.', 'shotgun-golf-pro'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row"><?php esc_html_e('Federal Tax ID (EIN)', 'shotgun-golf-pro'); ?></th>
                         <td>
                             <input type="text" name="shotgun_pro_golf_settings[tax_ein]" value="<?php echo esc_attr($settings['tax_ein'] ?? ''); ?>" class="regular-text" placeholder="XX-XXXXXXX" style="font-family:monospace; width:180px;">
@@ -1887,6 +2346,16 @@ class WP_Charity_Golf_Admin {
                         <td>
                             <textarea name="shotgun_pro_golf_settings[tax_disclosure_notes]" rows="3" class="large-text"><?php echo esc_textarea($settings['tax_disclosure_notes'] ?? __('In accordance with IRS Section 170(f)(8), no goods or services were provided in exchange for this contribution other than those specified above. Retain this receipt for your income tax records.', 'shotgun-golf-pro')); ?></textarea>
                             <p class="description"><?php esc_html_e('Required statutory disclosure printed on all golfer receipts and captain portals.', 'shotgun-golf-pro'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('PDF Tax Receipt Attachments', 'shotgun-golf-pro'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="shotgun_pro_golf_settings[attach_pdf_receipt]" value="1" <?php checked(!isset($settings['attach_pdf_receipt']) || !empty($settings['attach_pdf_receipt'])); ?>>
+                                <strong><?php esc_html_e('Automatically attach official PDF tax receipt to emails', 'shotgun-golf-pro'); ?></strong>
+                            </label>
+                            <p class="description"><?php esc_html_e('Compiles a standalone, IRS § 170(f)(8) & § 6115 compliant PDF receipt and attaches it to registration confirmations and payment cleared notices. Donors can also download this PDF anytime from their Captain Portal.', 'shotgun-golf-pro'); ?></p>
                         </td>
                     </tr>
                     <tr>
@@ -1966,7 +2435,7 @@ class WP_Charity_Golf_Admin {
                 </p>
 
                 <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard')); ?>" class="button button-primary" style="background: #123e25; border-color: #0b2617; font-weight: 600; padding: 6px 16px; height: auto; font-size: 14px;">
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard')); ?>" class="button button-primary" style="background: #123e25; border-color: #0b2617; font-weight: 600; padding: 6px 16px; height: auto; font-size: 14px;">
                         <span class="dashicons dashicons-controls-play" style="margin-top: 3px;"></span> <?php esc_html_e('Launch 5-Step Setup Wizard', 'shotgun-golf-pro'); ?>
                     </a>
 
@@ -2008,6 +2477,7 @@ class WP_Charity_Golf_Admin {
                     </form>
                 </div>
             </div>
+            <?php endif; ?>
         </div>
         <?php
     }
@@ -2029,7 +2499,7 @@ class WP_Charity_Golf_Admin {
             delete_transient('shotgun_pro_golf_activation_notice');
             $public_url = WP_Charity_Golf_CPT::get_public_tournament_url();
             $kiosk_url  = WP_Charity_Golf_CPT::get_frontend_dashboard_url();
-            $wizard_url = admin_url('admin.php?page=shotgun-pro-wizard');
+            $wizard_url = admin_url('admin.php?page=shotgun-golf-pro-wizard');
             ?>
             <div class="notice notice-success is-dismissible" style="border-left-color: #123e25;">
                 <p style="font-size:15px; margin-bottom:6px;"><strong><span class="dashicons dashicons-yes-alt" style="color:#123e25; margin-top:2px;"></span> <?php esc_html_e('Tournament Engine Active & Configured', 'shotgun-golf-pro'); ?></strong></p>
@@ -2046,7 +2516,7 @@ class WP_Charity_Golf_Admin {
         // Warning banner if kiosk PIN is still set to factory default '1234'
         $settings = get_option('shotgun_pro_golf_settings', []);
         if (current_user_can('manage_options') && !empty($settings['staff_pin']) && $settings['staff_pin'] === '1234') {
-            $settings_url = admin_url('admin.php?page=shotgun-pro&tab=settings');
+            $settings_url = admin_url('admin.php?page=shotgun-golf-pro&tab=settings');
             ?>
             <div class="notice notice-warning is-dismissible" style="border-left-color: #f59e0b;">
                 <p style="font-size:14px; margin-bottom:4px;">
@@ -2355,7 +2825,7 @@ class WP_Charity_Golf_Admin {
         if (defined('WP_DEBUG') && WP_DEBUG) {
             // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
             error_log(sprintf(
-                '[Shotgun Pro Security] Staff PIN reset by administrator "%s" (ID: %d) from IP %s. Session secret rotated.',
+                '[Shotgun Golf Pro Security] Staff PIN reset by administrator "%s" (ID: %d) from IP %s. Session secret rotated.',
                 $current_user->user_login ?? 'unknown',
                 $current_user->ID ?? 0,
                 $server_ip
@@ -2734,78 +3204,88 @@ class WP_Charity_Golf_Admin {
      */
     private static function send_waitlist_promotion_email(int $reg_id, int $event_id, string $name, string $email, string $pkg_name, int $slots, string $checkout_url): void {
         $event_title = get_the_title($event_id) ?: __('Charity Golf Tournament', 'shotgun-golf-pro');
-        $primary     = get_post_meta($event_id, '_golf_primary_color', true) ?: '#123e25';
-        $accent      = get_post_meta($event_id, '_golf_accent_color', true) ?: '#c99738';
-        $course      = get_post_meta($event_id, '_golf_course_name', true) ?: '';
-        $date        = get_post_meta($event_id, '_golf_event_date', true);
-        $date_str    = $date ? gmdate('l, F j, Y', strtotime($date)) : '';
+        $colors      = WP_Charity_Golf_CPT::get_event_colors($event_id);
+        $primary     = esc_attr($colors['primary'] ?? '#123e25');
+        $accent      = esc_attr($colors['accent'] ?? '#c99738');
 
-        /* translators: %s: tournament title */
-        $subject = sprintf(__('Spot Opened Up! Complete Registration for %s', 'shotgun-golf-pro'), $event_title);
-        $headers = [
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_bloginfo('name') . ' <' . get_option('admin_email') . '>',
-        ];
+        $subject = sprintf(
+            /* translators: %s: tournament title */
+            esc_html__('Spot Opened Up! Complete Registration for %s', 'shotgun-golf-pro'),
+            $event_title
+        );
 
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head><meta charset='utf-8'></head>
-        <body style='margin:0; padding:24px 12px; background:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
+        $btn = WP_Charity_Golf_Email::button(
+            __('Claim Your Spot & Complete Checkout →', 'shotgun-golf-pro'),
+            $checkout_url,
+            [
+                'color'        => $primary,
+                'border_color' => $accent,
+                'text_color'   => '#ffffff',
+                'align'        => 'center',
+            ]
+        );
+
+        $hold_warning = "
+        <div style='font-size:13px; font-weight:800; color:#92400e; text-transform:uppercase; letter-spacing:0.5px;'>⏰ " . __('48-Hour Reservation Hold', 'shotgun-golf-pro') . "</div>
+        <div style='font-size:15px; font-weight:700; color:#78350f; margin:4px 0 6px;'>" . sprintf(
+            /* translators: %s: expiration timestamp */
+            esc_html__('Hold Expires: %s', 'shotgun-golf-pro'),
+            date_i18n('l, F j, Y 	 g:i A', strtotime('+48 hours'))
+        ) . "</div>
+        <div style='font-size:12px; color:#92400e; line-height:1.4;'>" . __('If checkout is not completed within 48 hours, your hold will release automatically to the next golfer in queue.', 'shotgun-golf-pro') . "</div>";
+        $hold_card = WP_Charity_Golf_Email::callout($hold_warning, 'warning');
+
+        $status_badge = WP_Charity_Golf_Email::badge(__('Hold Active • 48 Hours', 'shotgun-golf-pro'), 'warning');
+
+        $content_html = "
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
                 <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:600px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(0,0,0,0.06);'>
-                            <tr>
-                                <td style='background:{$primary}; padding:30px 24px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 8px; font-size:22px; font-weight:800;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:13px;'>
-                                        " . esc_html($date_str . ($course ? ' &bull; ' . $course : '')) . "
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td style='padding:28px;'>
-                                    <div style='display:inline-block; background:#dcfce7; color:#166534; font-weight:700; padding:4px 12px; border-radius:12px; font-size:12px; text-transform:uppercase; margin-bottom:16px; border:1px solid #bbf7d0;'>
-                                        Standby Spot Released
-                                    </div>
-                                    <p style='font-size:16px; color:#1e293b; margin:0 0 14px;'>Dear <strong>" . esc_html($name) . "</strong>,</p>
-                                    <p style='font-size:15px; color:#334155; line-height:1.5; margin:0 0 18px;'>
-                                        Great news! A tournament spot has just opened up for <strong>" . esc_html($event_title) . "</strong>, and you are next on our standby priority list.
-                                    </p>
-                                    <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:20px 0;'>
-                                        <div style='font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600; margin-bottom:4px;'>Reserved Package:</div>
-                                        <div style='font-size:16px; color:#0f172a; font-weight:700;'>" . esc_html($pkg_name) . " (" . intval($slots) . " Golfer" . ($slots > 1 ? 's' : '') . ")</div>
-                                    </div>
-                                    <div style='background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:16px; margin:20px 0;'>
-                                        <h4 style='margin:0 0 6px; color:#92400e; font-size:14px; font-weight:700;'>48-Hour Reservation Hold Window</h4>
-                                        <p style='margin:0; font-size:13px; color:#78350f; line-height:1.5;'>
-                                            Your spot is held exclusively for you for <strong>48 hours</strong>. Please click the button below to complete your checkout and secure your registration. If not claimed within 48 hours, the spot will be offered to the next waitlisted applicant.
-                                        </p>
-                                    </div>
-                                    <div style='text-align:center; margin:28px 0;'>
-                                        <a href='" . esc_url($checkout_url) . "' style='background:{$primary}; color:#ffffff; font-size:16px; font-weight:700; text-decoration:none; padding:14px 32px; border-radius:8px; display:inline-block; box-shadow:0 4px 12px rgba(18,62,37,0.25);'>
-                                            Complete Registration &amp; Claim Spot &rarr;
-                                        </a>
-                                    </div>
-                                    <p style='font-size:12px; color:#64748b; margin:20px 0 0; text-align:center;'>
-                                        Direct checkout link: <a href='" . esc_url($checkout_url) . "' style='color:#2563eb;'>" . esc_html($checkout_url) . "</a>
-                                    </p>
-                                </td>
-                            </tr>
-                        </table>
+                    <td align='left' valign='middle'>
+                        <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __('Waitlist Promotion Notice', 'shotgun-golf-pro') . "</div>
+                        <div style='font-size:18px; font-weight:800; color:#0f172a;'>" . __('Priority Spot Released!', 'shotgun-golf-pro') . "</div>
                     </td>
+                    <td align='right' valign='middle'>{$status_badge}</td>
                 </tr>
             </table>
-        </body>
-        </html>";
 
-        wp_mail($email, $subject, $body, $headers);
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 14px;'>Dear <strong>" . esc_html($name) . "</strong>,</p>
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 18px;'>
+                " . sprintf(
+                    /* translators: 1: package name, 2: event title */
+                    esc_html__('Great news! A spot has just opened up for your %1$s in the %2$s. Because you were on our priority standby list, we have reserved this spot for you.', 'shotgun-golf-pro'),
+                    '<strong>' . esc_html($pkg_name) . '</strong>',
+                    '<strong>' . esc_html($event_title) . '</strong>'
+                ) . "
+            </p>
+
+            <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:20px 0;'>
+                <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:4px;'>" . __('Reserved Package Tier:', 'shotgun-golf-pro') . "</div>
+                <div style='font-size:16px; color:#0f172a; font-weight:700;'>" . esc_html($pkg_name) . " (" . intval($slots) . " " . __('Golfer(s)', 'shotgun-golf-pro') . ")</div>
+            </div>
+
+            {$hold_card}
+            {$btn}
+
+            <p style='font-size:12px; color:#64748b; margin:20px 0 0; text-align:center;'>
+                " . __('Direct checkout link:', 'shotgun-golf-pro') . " <a href='" . esc_url($checkout_url) . "' style='color:#2563eb; word-break:break-all;'>" . esc_html($checkout_url) . "</a>
+            </p>";
+
+        $preheader = sprintf(
+            /* translators: %s: tournament title */
+            __('A spot has opened up for %s — your 48-hour reservation hold is active', 'shotgun-golf-pro'),
+            $event_title
+        );
+
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
+
+        WP_Charity_Golf_Email::send($email, $subject, $body);
     }
 
     /**

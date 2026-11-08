@@ -134,7 +134,7 @@ class WP_Charity_Golf_API {
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
                 error_log(sprintf(
-                    '[Shotgun Pro Security] Rate limit exceeded on route "%s" by IP %s (%d attempts in %ds window). HTTP 429 returned.',
+                    '[Shotgun Golf Pro Security] Rate limit exceeded on route "%s" by IP %s (%d attempts in %ds window). HTTP 429 returned.',
                     $action,
                     $ip,
                     $attempts,
@@ -169,7 +169,7 @@ class WP_Charity_Golf_API {
             $ip = self::get_client_ip();
             if (defined('WP_DEBUG') && WP_DEBUG) {
                 // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-                error_log(sprintf('[Shotgun Pro Security] Spam bot honeypot trap triggered by IP %s.', $ip));
+                error_log(sprintf('[Shotgun Golf Pro Security] Spam bot honeypot trap triggered by IP %s.', $ip));
             }
             return true;
         }
@@ -276,7 +276,7 @@ class WP_Charity_Golf_API {
 
         if (!Shotgun_Pro_Gate::can_accept_online_payments()) {
             return new WP_REST_Response([
-                'error'       => __('Online credit card processing requires an active Shotgun Pro license.', 'shotgun-golf-pro'),
+                'error'       => __('Online credit card processing requires an active Shotgun Golf Pro license.', 'shotgun-golf-pro'),
                 'upgrade_url' => Shotgun_Pro_Gate::get_upgrade_url(),
             ], 403);
         }
@@ -440,7 +440,7 @@ class WP_Charity_Golf_API {
 
         if (!Shotgun_Pro_Gate::can_accept_online_payments()) {
             return new WP_REST_Response([
-                'error'       => __('Online PayPal processing requires an active Shotgun Pro license.', 'shotgun-golf-pro'),
+                'error'       => __('Online PayPal processing requires an active Shotgun Golf Pro license.', 'shotgun-golf-pro'),
                 'upgrade_url' => Shotgun_Pro_Gate::get_upgrade_url(),
             ], 403);
         }
@@ -559,7 +559,7 @@ class WP_Charity_Golf_API {
 
         if (!Shotgun_Pro_Gate::can_accept_online_payments()) {
             return new WP_REST_Response([
-                'error'       => __('Online PayPal processing requires an active Shotgun Pro license.', 'shotgun-golf-pro'),
+                'error'       => __('Online PayPal processing requires an active Shotgun Golf Pro license.', 'shotgun-golf-pro'),
                 'upgrade_url' => Shotgun_Pro_Gate::get_upgrade_url(),
             ], 403);
         }
@@ -701,7 +701,7 @@ class WP_Charity_Golf_API {
             // 2. PayPal Online Checkout
             if (!Shotgun_Pro_Gate::can_accept_online_payments()) {
                 return new WP_REST_Response([
-                    'error' => __('Online PayPal processing requires an active Shotgun Pro license.', 'shotgun-golf-pro'),
+                    'error' => __('Online PayPal processing requires an active Shotgun Golf Pro license.', 'shotgun-golf-pro'),
                 ], 403);
             }
 
@@ -729,7 +729,7 @@ class WP_Charity_Golf_API {
             // 3. Stripe Credit Card
             if (!Shotgun_Pro_Gate::can_accept_online_payments()) {
                 return new WP_REST_Response([
-                    'error' => __('Online credit card processing requires an active Shotgun Pro license.', 'shotgun-golf-pro'),
+                    'error' => __('Online credit card processing requires an active Shotgun Golf Pro license.', 'shotgun-golf-pro'),
                 ], 403);
             }
 
@@ -1039,9 +1039,9 @@ class WP_Charity_Golf_API {
             return;
         }
 
-        $event_title = get_the_title($event_id) ?: 'Charity Golf Tournament';
+        $event_title = get_the_title($event_id) ?: __('Charity Golf Tournament', 'shotgun-golf-pro');
         $event_date  = get_post_meta($event_id, '_golf_event_date', true);
-        $course      = get_post_meta($event_id, '_golf_course_name', true);
+        $course      = get_post_meta($event_id, '_golf_course_name', true) ?: __('Tournament Course', 'shotgun-golf-pro');
         $address     = get_post_meta($event_id, '_golf_course_address', true);
 
         $colors  = WP_Charity_Golf_CPT::get_event_colors($event_id);
@@ -1049,73 +1049,179 @@ class WP_Charity_Golf_API {
         $accent  = esc_attr($colors['accent'] ?? '#c99738');
 
         $subject = ($payment_status === 'pending_check')
-            ? sprintf('Registration Reserved (Check Payment Due): %s', $event_title)
-            : sprintf('Registration Confirmed & Receipt: %s', $event_title);
-        $headers = ['Content-Type: text/html; charset=UTF-8'];
+            ? sprintf(
+                /* translators: %s: event title */
+                __('Registration Reserved (Check Payment Due): %s', 'shotgun-golf-pro'),
+                $event_title
+            )
+            : sprintf(
+                /* translators: %s: event title */
+                __('Registration Confirmed & 501(c)(3) Receipt: %s', 'shotgun-golf-pro'),
+                $event_title
+            );
+
         $calendar_html = class_exists('WP_Charity_Golf_Calendar')
             ? WP_Charity_Golf_Calendar::render_email_calendar_block($event_id, $reg_id, $primary, $accent)
             : '';
 
-        // Itemized Line Items Calculation
-        $pkg_price = (float) ($package['price'] ?? 0);
+        // Line Items Calculation
+        $pkg_price    = (float) ($package['price'] ?? 0);
         $upsell_price = ($has_upsell && !empty($upsell_config['price'])) ? floatval($upsell_config['price']) : 0.00;
-        $total_base = $amount - $fee_amount;
+        $total_base   = $amount - $fee_amount;
 
         $spots_label = !empty($package['players']) ? sprintf(
             /* translators: %d: number of golfer spots */
             esc_html__('%d Golfer Spots Included', 'shotgun-golf-pro'),
             (int) $package['players']
-        ) : esc_html__('Non-Playing Sponsorship', 'shotgun-golf-pro');
+        ) : esc_html__('Non-Playing Sponsorship Tier', 'shotgun-golf-pro');
 
-        // Build itemized rows
-        $items_html = "
-            <tr>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; color:#1e293b;'>
-                    <strong>" . esc_html($package['name']) . "</strong>
-                    <div style='font-size:12px; color:#64748b;'>" . $spots_label . "</div>
-                </td>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; text-align:right; font-weight:600; color:#1e293b;'>
-                    $" . number_format($pkg_price, 2) . "
-                </td>
-            </tr>";
+        $items = [
+            [
+                'title'     => $package['name'] ?? __('Tournament Package', 'shotgun-golf-pro'),
+                'subtitle'  => $spots_label,
+                'amount'    => $pkg_price,
+                'highlight' => false,
+            ],
+        ];
 
         if ($has_upsell && $upsell_price > 0) {
             $u_title = !empty($upsell_config['title']) ? $upsell_config['title'] : __('Super Ticket Player Bundle', 'shotgun-golf-pro');
             $u_mull  = (int) ($upsell_config['mulligans'] ?? 2);
             $u_raf   = (int) ($upsell_config['raffles'] ?? 5);
-            $items_html .= "
-            <tr>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; color:#1e293b;'>
-                    <strong style='color:#047857;'>★ " . esc_html($u_title) . "</strong>
-                    <div style='font-size:12px; color:#065f46;'>Includes {$u_mull} Mulligans &amp; {$u_raf} Raffle Tickets</div>
-                </td>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; text-align:right; font-weight:600; color:#047857;'>
-                    $" . number_format($upsell_price, 2) . "
-                </td>
-            </tr>";
+            $items[] = [
+                'title'     => '★ ' . $u_title,
+                'subtitle'  => sprintf(
+                    /* translators: 1: mulligan count, 2: raffle ticket count */
+                    __('Includes %1$d Mulligans & %2$d Raffle Tickets', 'shotgun-golf-pro'),
+                    $u_mull,
+                    $u_raf
+                ),
+                'amount'    => $upsell_price,
+                'highlight' => true,
+            ];
         }
 
         if ($fee_amount > 0) {
-            $items_html .= "
-            <tr>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; color:#15803d;'>
-                    <strong>" . __('Donor Fee Offset Contribution (3%)', 'shotgun-golf-pro') . "</strong>
-                    <div style='font-size:12px; color:#166534;'>" . __('Thank you for covering transaction fees so 100% of your gift goes to our cause!', 'shotgun-golf-pro') . "</div>
-                </td>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; text-align:right; font-weight:600; color:#15803d;'>
-                    +$" . number_format($fee_amount, 2) . "
-                </td>
-            </tr>";
+            $items[] = [
+                'title'     => __('Donor Fee Offset Contribution', 'shotgun-golf-pro'),
+                'subtitle'  => __('Thank you for covering transaction fees so 100% of your gift goes to our cause!', 'shotgun-golf-pro'),
+                'amount'    => $fee_amount,
+                'highlight' => true,
+            ];
         }
 
-        // Roster Table HTML
-        $apparel_config = WP_Charity_Golf_CPT::get_event_apparel_config($event_id);
-        $dietary_config = WP_Charity_Golf_CPT::get_event_dietary_config($event_id);
-        $show_shirt_col = ($apparel_config['mode'] !== 'none');
-        $show_diet_col  = !empty($dietary_config['enabled']);
+        $total_label = ($payment_status === 'pending_check')
+            ? __('Total Due (Check Remittance)', 'shotgun-golf-pro')
+            : __('Total Paid in Full', 'shotgun-golf-pro');
 
+        $line_items_html = WP_Charity_Golf_Email::line_items($items, $amount, $total_label, $primary);
+
+        // Status badge
+        $status_badge = ($payment_status === 'pending_check')
+            ? WP_Charity_Golf_Email::badge(__('Pending Check Payment', 'shotgun-golf-pro'), 'warning')
+            : WP_Charity_Golf_Email::badge(__('Paid in Full • Confirmed', 'shotgun-golf-pro'), 'success');
+
+        // Reference row (table-based for Outlook)
+        $ref_card_html = "
+        <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
+            <tr>
+                <td align='left' valign='middle'>
+                    <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __('Registration Reference', 'shotgun-golf-pro') . "</div>
+                    <div style='font-size:18px; font-weight:800; color:#0f172a;'>Order #{$reg_id}</div>
+                </td>
+                <td align='right' valign='middle'>
+                    {$status_badge}
+                </td>
+            </tr>
+        </table>";
+
+        // Greeting
+        $greeting_msg = sprintf(
+            /* translators: %s: recipient name */
+            esc_html__('Dear %s,', 'shotgun-golf-pro'),
+            esc_html($name)
+        );
+        $thank_you_msg = sprintf(
+            /* translators: %s: event title */
+            esc_html__('Thank you for registering for the <strong>%s</strong>. We are thrilled to welcome you to the green!', 'shotgun-golf-pro'),
+            esc_html($event_title)
+        );
+
+        // Check instructions box if pending check
+        $check_instructions_html = '';
+        if ($payment_status === 'pending_check') {
+            $settings     = get_option('shotgun_pro_golf_settings', []);
+            $payable_to   = esc_html($settings['check_payable_to'] ?? get_bloginfo('name'));
+            $mail_address = nl2br(esc_html($settings['check_mailing_address'] ?? ''));
+            $due_notes    = esc_html($settings['check_due_notes'] ?? __('Please remit check within 14 days or before tournament morning.', 'shotgun-golf-pro'));
+
+            $check_box_content = "
+                <h3 style='margin:0 0 8px; color:#92400e; font-size:16px; font-weight:700;'>" . __('Action Required: Check Payment Instructions', 'shotgun-golf-pro') . "</h3>
+                <p style='margin:0 0 12px; font-size:14px; color:#78350f; line-height:1.5;'>" . __('Your registration spot is held. Please remit payment by check to finalize your reservation:', 'shotgun-golf-pro') . "</p>
+                <div style='background:#ffffff; padding:14px; border-radius:6px; border:1px solid #fcd34d; font-size:13px; color:#1f2937; margin-bottom:10px;'>
+                    <p style='margin:0 0 6px;'><strong>" . __('Make Check Payable To:', 'shotgun-golf-pro') . "</strong> {$payable_to}</p>
+                    " . ($mail_address ? "<p style='margin:0 0 6px;'><strong>" . __('Mailing Address:', 'shotgun-golf-pro') . "</strong><br>{$mail_address}</p>" : "") . "
+                    <p style='margin:0;'><strong>" . __('Memo Line:', 'shotgun-golf-pro') . "</strong> Order #{$reg_id} - " . esc_html($name) . "</p>
+                </div>
+                <p style='margin:0; font-size:12px; color:#92400e;'><em>{$due_notes}</em></p>";
+            $check_instructions_html = WP_Charity_Golf_Email::callout($check_box_content, 'warning');
+        }
+
+        // Magic Link CTA Box
+        $magic_link_html = '';
+        if (!empty($magic_link)) {
+            $apparel_config = WP_Charity_Golf_CPT::get_event_apparel_config($event_id);
+            $dietary_config = WP_Charity_Golf_CPT::get_event_dietary_config($event_id);
+            $show_shirt_col = ($apparel_config['mode'] !== 'none');
+            $show_diet_col  = !empty($dietary_config['enabled']);
+
+            $portal_prompt_items = [__('player names', 'shotgun-golf-pro'), __('emails', 'shotgun-golf-pro')];
+            if ($show_shirt_col) {
+                $portal_prompt_items[] = __('polo shirt sizes', 'shotgun-golf-pro');
+            }
+            if ($show_diet_col) {
+                $portal_prompt_items[] = __('dietary restrictions', 'shotgun-golf-pro');
+            }
+            $portal_prompt_text = sprintf(
+                /* translators: %s: list of editable items */
+                __('Need to update %s? Click below to access your secure Captain Portal without needing a password:', 'shotgun-golf-pro'),
+                implode(', ', $portal_prompt_items)
+            );
+
+            $button_markup = WP_Charity_Golf_Email::button(
+                __('Manage Roster & View Mobile FastPass →', 'shotgun-golf-pro'),
+                $magic_link,
+                [
+                    'color'        => $primary,
+                    'border_color' => $accent,
+                    'text_color'   => '#ffffff',
+                    'align'        => 'center',
+                ]
+            );
+
+            $magic_link_html = "
+            <div style='background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:20px; margin:24px 0; text-align:center;'>
+                <h3 style='margin:0 0 8px; color:{$primary}; font-size:17px; font-weight:700;'>
+                    " . __('Manage Your Foursome Roster Anytime', 'shotgun-golf-pro') . "
+                </h3>
+                <p style='margin:0 0 16px; font-size:14px; color:#374151; line-height:1.5;'>
+                    {$portal_prompt_text}
+                </p>
+                {$button_markup}
+                <p style='margin:12px 0 0; font-size:12px; color:#6b7280;'>
+                    " . __('Changes can be made anytime up to 48 hours before tournament morning.', 'shotgun-golf-pro') . "
+                </p>
+            </div>";
+        }
+
+        // Roster Preview Table
         $roster_html = '';
         if (!empty($players) && is_array($players)) {
+            $apparel_config = WP_Charity_Golf_CPT::get_event_apparel_config($event_id);
+            $dietary_config = WP_Charity_Golf_CPT::get_event_dietary_config($event_id);
+            $show_shirt_col = ($apparel_config['mode'] !== 'none');
+            $show_diet_col  = !empty($dietary_config['enabled']);
+
             $dietary_labels = [
                 'standard'    => __('Standard', 'shotgun-golf-pro'),
                 'vegetarian'  => __('Vegetarian', 'shotgun-golf-pro'),
@@ -1143,8 +1249,8 @@ class WP_Charity_Golf_API {
                 </tr>";
             }
 
-            $shirt_header = $show_shirt_col ? "<th style='padding:8px 10px; font-size:12px; text-align:left; color:#64748b; text-transform:uppercase;'>" . __('Shirt', 'shotgun-golf-pro') . "</th>" : "";
-            $diet_header  = $show_diet_col ? "<th style='padding:8px 10px; font-size:12px; text-align:left; color:#64748b; text-transform:uppercase;'>" . __('Dietary', 'shotgun-golf-pro') . "</th>" : "";
+            $shirt_header = $show_shirt_col ? "<th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Shirt', 'shotgun-golf-pro') . "</th>" : "";
+            $diet_header  = $show_diet_col ? "<th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Dietary', 'shotgun-golf-pro') . "</th>" : "";
 
             $table_title = ($show_diet_col && $show_shirt_col)
                 ? __('Team Roster & Dietary Preferences', 'shotgun-golf-pro')
@@ -1152,16 +1258,16 @@ class WP_Charity_Golf_API {
 
             $roster_html = "
             <div style='margin:24px 0;'>
-                <h4 style='margin:0 0 10px; font-size:15px; color:{$primary}; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>
+                <h4 style='margin:0 0 10px; font-size:14px; color:{$primary}; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>
                     {$table_title}
                 </h4>
-                <table style='width:100%; border-collapse:collapse; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden;'>
+                <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden;'>
                     <thead>
                         <tr style='background:#f8fafc; border-bottom:1px solid #e2e8f0;'>
-                            <th style='padding:8px 10px; font-size:12px; text-align:left; color:#64748b; text-transform:uppercase;'>" . __('Golfer', 'shotgun-golf-pro') . "</th>
+                            <th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Golfer', 'shotgun-golf-pro') . "</th>
                             {$shirt_header}
                             {$diet_header}
-                            <th style='padding:8px 10px; font-size:12px; text-align:left; color:#64748b; text-transform:uppercase;'>" . __('Notes', 'shotgun-golf-pro') . "</th>
+                            <th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Notes', 'shotgun-golf-pro') . "</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1171,213 +1277,98 @@ class WP_Charity_Golf_API {
             </div>";
         }
 
-        // Magic Link CTA Box
-        $magic_link_html = '';
-        if (!empty($magic_link)) {
-            $portal_prompt_items = [__('player names', 'shotgun-golf-pro'), __('emails', 'shotgun-golf-pro')];
-            if ($show_shirt_col) {
-                $portal_prompt_items[] = __('polo shirt sizes', 'shotgun-golf-pro');
-            }
-            if ($show_diet_col) {
-                $portal_prompt_items[] = __('dietary restrictions', 'shotgun-golf-pro');
-            }
-            $portal_prompt_text = sprintf(
-                /* translators: %s: list of editable items */
-                __('Need to update %s? Click below to access your secure Captain Portal without needing a password:', 'shotgun-golf-pro'),
-                implode(', ', $portal_prompt_items)
+        // Centerpiece 501(c)(3) Quid Pro Quo Tax Substantiation Receipt Block
+        $tax_html = '';
+        if (!empty($tax)) {
+            $company_name = get_post_meta($reg_id, '_golf_purchaser_company', true);
+            $pay_method_label = ($payment_status === 'pending_check')
+                ? __('Pending Check Remittance', 'shotgun-golf-pro')
+                : (($payment_method === 'check')
+                    ? __('Physical Check', 'shotgun-golf-pro')
+                    : __('Credit Card / Electronic', 'shotgun-golf-pro'));
+
+            $tax_data = [
+                'org_name'             => $tax['org_name'] ?? get_bloginfo('name'),
+                'ein'                  => $tax['ein'] ?? '',
+                'receipt_number'       => $reg_id,
+                'donor_name'           => $name,
+                'donor_company'        => $company_name,
+                'date'                 => date_i18n(get_option('date_format')),
+                'payment_method'       => $pay_method_label,
+                'total_contributed'    => $amount,
+                'total_fmv'            => $tax['total_fmv'] ?? 0.0,
+                'deductible_amount'    => $tax['deductible_amount'] ?? 0.0,
+                'fmv_breakdown'        => $tax['fmv_breakdown'] ?? [],
+                'disclosure_statement' => $tax['disclosure'] ?? '',
+                'status'               => $payment_status,
+                'primary_color'        => $primary,
+                'accent_color'         => $accent,
+                'pdf_download_url'     => class_exists('WP_Charity_Golf_PDF_Receipt') ? WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($reg_id) : '',
+            ];
+            $tax_html = WP_Charity_Golf_Email::tax_receipt($tax_data);
+        }
+
+        // Venue & Location Card
+        $venue_card_html = "
+        <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; margin:24px 0;'>
+            <h4 style='margin:0 0 6px; font-size:13px; color:{$primary}; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>" . __('Tournament Venue & Location', 'shotgun-golf-pro') . "</h4>
+            <p style='margin:0 0 4px; font-size:15px; color:#0f172a; font-weight:700;'>" . esc_html($course) . "</p>
+            " . ($address ? "<p style='margin:0; font-size:13px; color:#64748b;'>" . esc_html($address) . "</p>" : "") . "
+        </div>";
+
+        // Assemble Inner Content
+        $content_html = "
+            {$ref_card_html}
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 14px;'>
+                {$greeting_msg}
+            </p>
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 20px;'>
+                {$thank_you_msg}
+            </p>
+            {$line_items_html}
+            {$check_instructions_html}
+            {$magic_link_html}
+            {$roster_html}
+            {$tax_html}
+            {$venue_card_html}
+            {$calendar_html}
+            <p style='font-size:13px; color:#64748b; line-height:1.5; margin:24px 0 0;'>
+                " . __('If you have questions regarding your registration or require custom sponsorship coordination, simply reply directly to this email.', 'shotgun-golf-pro') . "
+            </p>";
+
+        $preheader = ($payment_status === 'pending_check')
+            ? sprintf(
+                /* translators: 1: event title, 2: order ID */
+                __('Registration reserved for %1$s (Order #%2$d) — check payment instructions enclosed', 'shotgun-golf-pro'),
+                $event_title,
+                (int) $reg_id
+            )
+            : sprintf(
+                /* translators: 1: event title, 2: order ID */
+                __('Registration confirmed for %1$s (Order #%2$d) — official 501(c)(3) tax receipt enclosed', 'shotgun-golf-pro'),
+                $event_title,
+                (int) $reg_id
             );
 
-            $magic_link_html = "
-            <div style='background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:20px; margin:24px 0; text-align:center;'>
-                <h3 style='margin:0 0 8px; color:{$primary}; font-size:17px; font-weight:700;'>
-                    " . __('Manage Your Foursome Roster Anytime', 'shotgun-golf-pro') . "
-                </h3>
-                <p style='margin:0 0 16px; font-size:14px; color:#374151; line-height:1.5;'>
-                    {$portal_prompt_text}
-                </p>
-                <div>
-                    <a href='{$magic_link}' style='display:inline-block; background:{$primary}; color:#ffffff; text-decoration:none; padding:12px 28px; font-weight:700; border-radius:8px; font-size:15px; border:2px solid {$accent}; box-shadow:0 3px 6px rgba(0,0,0,0.12);'>
-                        " . __('Manage Roster &amp; View Mobile FastPass &rarr;', 'shotgun-golf-pro') . "
-                    </a>
-                </div>
-                <p style='margin:12px 0 0; font-size:12px; color:#6b7280;'>
-                    " . __('Changes can be made anytime up to 48 hours before tournament morning.', 'shotgun-golf-pro') . "
-                </p>
-            </div>";
-        }
-
-        // Check instructions box if pending check
-        $check_instructions_html = '';
-        if ($payment_status === 'pending_check') {
-            $settings = get_option('shotgun_pro_golf_settings', []);
-            $payable_to = esc_html($settings['check_payable_to'] ?? get_bloginfo('name'));
-            $mail_address = nl2br(esc_html($settings['check_mailing_address'] ?? ''));
-            $due_notes = esc_html($settings['check_due_notes'] ?? 'Please remit check within 14 days or before tournament date.');
-
-            $check_instructions_html = "
-            <div style='background:#fffbeb; border:1.5px solid #fde68a; border-left:6px solid #d97706; padding:20px; border-radius:8px; margin:24px 0;'>
-                <h3 style='margin:0 0 8px; color:#92400e; font-size:16px; font-weight:700;'>" . __('Action Required: Check Payment Instructions', 'shotgun-golf-pro') . "</h3>
-                <p style='margin:0 0 12px; font-size:14px; color:#78350f;'>" . __('Your registration spot is held. Please remit payment by check to finalize your reservation:', 'shotgun-golf-pro') . "</p>
-                <div style='background:#ffffff; padding:14px; border-radius:6px; border:1px solid #fcd34d; font-size:14px; color:#1f2937; margin-bottom:10px;'>
-                    <p style='margin:0 0 6px;'><strong>" . __('Make Check Payable To:', 'shotgun-golf-pro') . "</strong> {$payable_to}</p>
-                    " . ($mail_address ? "<p style='margin:0 0 6px;'><strong>" . __('Mailing Address:', 'shotgun-golf-pro') . "</strong><br>{$mail_address}</p>" : "") . "
-                    <p style='margin:0;'><strong>" . __('Memo Line:', 'shotgun-golf-pro') . "</strong> Order #{$reg_id} - {$name}</p>
-                </div>
-                <p style='margin:0; font-size:12px; color:#92400e;'><em>{$due_notes}</em></p>
-            </div>";
-        }
-
-        // 501(c)(3) Quid Pro Quo Tax Substantiation Box
-        $tax_html = '';
-        if (!empty($tax) && $payment_status === 'paid') {
-            $tax_deduct = number_format($tax['deductible_amount'] ?? 0, 2);
-            $total_paid = number_format($tax['amount_paid'] ?? $amount, 2);
-            $total_fmv  = number_format($tax['total_fmv'] ?? 0, 2);
-            $org_name   = esc_html($tax['org_name'] ?? get_bloginfo('name'));
-            $ein_str    = !empty($tax['ein']) ? " &bull; EIN: <strong>" . esc_html($tax['ein']) . "</strong>" : '';
-
-            $tax_html = "
-            <div style='background:#fdfcf7; border:1.5px dashed #d4c5a9; padding:20px; border-radius:8px; margin:24px 0; font-size:13px; color:#44403c;'>
-                <div style='display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #e7e2d4; padding-bottom:10px; margin-bottom:12px;'>
-                    <h4 style='margin:0; color:{$primary}; font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>
-                        " . __('Official 501(c)(3) Charitable Tax Substantiation', 'shotgun-golf-pro') . "
-                    </h4>
-                </div>
-                <p style='margin:0 0 8px;'><strong>{$org_name}</strong>{$ein_str}</p>
-                <div style='margin:10px 0; font-size:13px;'>
-                    <p style='margin:4px 0;'><strong>" . __('Total Amount Contributed:', 'shotgun-golf-pro') . "</strong> \${$total_paid}</p>
-                    <p style='margin:4px 0;'><strong>" . __('Fair Market Value of Goods/Meal Received:', 'shotgun-golf-pro') . "</strong> \${$total_fmv}</p>
-                    <p style='margin:6px 0; font-size:14px;'><strong>" . __('Eligible Charitable Tax Deduction:', 'shotgun-golf-pro') . "</strong> <span style='background:#dcfce7; color:#166534; font-weight:800; padding:2px 8px; border-radius:4px;'>\${$tax_deduct}</span></p>
-                </div>
-                <p style='margin:10px 0 0; font-size:11px; color:#78716c; line-height:1.4;'>
-                    " . __('In accordance with IRS Section 170(f)(8), no goods or services were provided in exchange for this contribution other than the recreational greens privileges and tournament luncheon described above. Please keep this receipt with your tax records.', 'shotgun-golf-pro') . "
-                </p>
-            </div>";
-        }
-
-        $status_badge = ($payment_status === 'pending_check')
-            ? "<span style='background:#fef3c7; color:#92400e; font-weight:700; padding:4px 12px; border-radius:14px; font-size:12px; border:1px solid #fde68a; text-transform:uppercase;'>Pending Check Payment</span>"
-            : "<span style='background:#dcfce7; color:#166534; font-weight:700; padding:4px 12px; border-radius:14px; font-size:12px; border:1px solid #86efac; text-transform:uppercase;'>Paid in Full &bull; Confirmed</span>";
-
-        $date_formatted = $event_date ? gmdate('l, F j, Y', strtotime($event_date)) : 'Date To Be Announced';
-
-        $greeting_msg = sprintf(
-            /* translators: %s: recipient name */
-            esc_html__('Dear %s,', 'shotgun-golf-pro'),
-            esc_html($name)
-        );
-        $thank_you_msg = sprintf(
-            /* translators: %s: event title */
-            esc_html__('Thank you for registering for the <strong>%s</strong>. We are thrilled to welcome you to the green!', 'shotgun-golf-pro'),
-            esc_html($event_title)
-        );
-
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset='utf-8'>
-            <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-            <title>{$subject}</title>
-        </head>
-        <body style='margin:0; padding:20px; background-color:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing:antialiased;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
-                <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:640px; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,0.06); border:1px solid #e2e8f0;' border='0' cellspacing='0' cellpadding='0'>
-                            
-                            <!-- Header Bar -->
-                            <tr>
-                                <td style='background-color:{$primary}; padding:32px 28px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 10px; font-size:24px; font-weight:800; line-height:1.25;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:14px;'>
-                                        {$date_formatted} &bull; " . esc_html($course) . "
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Body Content -->
-                            <tr>
-                                <td style='padding:28px;'>
-                                    
-                                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
-                                        <div>
-                                            <div style='font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;'>" . __('Registration Reference', 'shotgun-golf-pro') . "</div>
-                                            <div style='font-size:18px; font-weight:800; color:#0f172a;'>#{$reg_id}</div>
-                                        </div>
-                                        <div>
-                                            {$status_badge}
-                                        </div>
-                                    </div>
-
-                                    <p style='font-size:15px; color:#334155; line-height:1.5; margin:0 0 16px;'>
-                                        {$greeting_msg}
-                                    </p>
-                                    <p style='font-size:15px; color:#334155; line-height:1.5; margin:0 0 20px;'>
-                                        {$thank_you_msg}
-                                    </p>
-
-                                    <!-- Itemized Financial Breakdown -->
-                                    <div style='margin:20px 0;'>
-                                        <table style='width:100%; border-collapse:collapse; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;'>
-                                            <thead>
-                                                <tr style='background:#f1f5f9;'>
-                                                    <th style='padding:10px 12px; font-size:12px; text-align:left; color:#64748b; text-transform:uppercase;'>" . __('Package & Item Details', 'shotgun-golf-pro') . "</th>
-                                                    <th style='padding:10px 12px; font-size:12px; text-align:right; color:#64748b; text-transform:uppercase;'>" . __('Amount', 'shotgun-golf-pro') . "</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {$items_html}
-                                            </tbody>
-                                            <tfoot>
-                                                <tr style='background:#ffffff;'>
-                                                    <td style='padding:12px; font-size:15px; font-weight:800; color:{$primary}; border-top:2px solid #cbd5e1;'>" . (($payment_status === 'pending_check') ? esc_html__('Total Due', 'shotgun-golf-pro') : esc_html__('Total Paid', 'shotgun-golf-pro')) . "</td>
-                                                    <td style='padding:12px; font-size:16px; font-weight:800; text-align:right; color:{$primary}; border-top:2px solid #cbd5e1;'>$" . number_format($amount, 2) . "</td>
-                                                </tr>
-                                            </tfoot>
-                                        </table>
-                                    </div>
-
-                                    {$check_instructions_html}
-                                    {$magic_link_html}
-                                    {$roster_html}
-                                    {$tax_html}
-
-                                    <!-- Event Schedule & Location Card -->
-                                    <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:24px 0;'>
-                                        <h4 style='margin:0 0 8px; font-size:14px; color:{$primary}; font-weight:700;'>" . __('Tournament Venue & Location', 'shotgun-golf-pro') . "</h4>
-                                        <p style='margin:0 0 4px; font-size:14px; color:#1e293b; font-weight:600;'>" . esc_html($course) . "</p>
-                                        <p style='margin:0; font-size:13px; color:#64748b;'>" . esc_html($address) . "</p>
-                                    </div>
-
-                                    {$calendar_html}
-
-                                    <p style='font-size:14px; color:#475569; line-height:1.5; margin:24px 0 0;'>
-                                        " . __('If you have any questions or require custom sponsorship coordination, simply reply directly to this email.', 'shotgun-golf-pro') . "
-                                    </p>
-                                </td>
-                            </tr>
-
-                            <!-- Footer -->
-                            <tr>
-                                <td style='background:#f1f5f9; padding:20px 28px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;'>
-                                    <p style='margin:0 0 4px;'><strong>" . esc_html(get_bloginfo('name')) . "</strong></p>
-                                    <p style='margin:0;'>" . __('Automated tournament confirmation dispatched by Shotgun Pro for WordPress.', 'shotgun-golf-pro') . "</p>
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-            </table>
-        </body>
-        </html>";
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
 
         $attachments = [];
+
+        $settings   = get_option('shotgun_pro_golf_settings', []);
+        $attach_pdf = !isset($settings['attach_pdf_receipt']) || !empty($settings['attach_pdf_receipt']);
+        if ($attach_pdf && class_exists('WP_Charity_Golf_PDF_Receipt') && $amount > 0 && !empty($tax_data)) {
+            $pdf_file = WP_Charity_Golf_PDF_Receipt::get_pdf_file_path($reg_id, $tax_data);
+            if (!empty($pdf_file) && file_exists($pdf_file)) {
+                $attachments[] = $pdf_file;
+            }
+        }
         if (class_exists('WP_Charity_Golf_Calendar')) {
             $ics_file = WP_Charity_Golf_Calendar::get_ics_file_path($event_id, $reg_id);
             if (!empty($ics_file) && file_exists($ics_file)) {
@@ -1385,7 +1376,7 @@ class WP_Charity_Golf_API {
             }
         }
 
-        wp_mail($email, $subject, $body, $headers, $attachments);
+        WP_Charity_Golf_Email::send($email, $subject, $body, $attachments);
 
         // Dispatch branded committee & organizer notification alerts
         self::send_organizer_registration_alert(
@@ -1422,7 +1413,7 @@ class WP_Charity_Golf_API {
         bool $force = false
     ): array {
         $reg = get_post($reg_id);
-        if (!$reg || $reg->post_type !== 'golf_reg') {
+        if (!$reg || $reg->post_type !== 'golf_registration') {
             return ['success' => false, 'message' => __('Invalid registration record.', 'shotgun-golf-pro')];
         }
 
@@ -1446,17 +1437,17 @@ class WP_Charity_Golf_API {
         $package   = $packages[$pkg_id] ?? ['name' => ucfirst($pkg_id), 'price' => 0, 'players' => 4];
         $pkg_name  = $package['name'] ?? __('Tournament Package', 'shotgun-golf-pro');
 
-        $name      = get_post_meta($reg_id, '_golf_purchaser_name', true) ?: __('Tournament Supporter', 'shotgun-golf-pro');
-        $company   = get_post_meta($reg_id, '_golf_purchaser_company', true);
-        $amount    = (float) get_post_meta($reg_id, '_golf_total_amount', true) ?: (float) get_post_meta($reg_id, '_golf_amount_paid', true);
-        $fee_amount= (float) get_post_meta($reg_id, '_golf_fee_amount', true);
-        $has_upsell= (bool) get_post_meta($reg_id, '_golf_has_upsell', true);
-        $mulligans = WP_Charity_Golf_CPT::get_registration_mulligans($reg_id);
-        $raffles   = WP_Charity_Golf_CPT::get_registration_raffles($reg_id);
+        $name       = get_post_meta($reg_id, '_golf_purchaser_name', true) ?: __('Tournament Supporter', 'shotgun-golf-pro');
+        $company    = get_post_meta($reg_id, '_golf_purchaser_company', true);
+        $amount     = (float) get_post_meta($reg_id, '_golf_total_amount', true) ?: (float) get_post_meta($reg_id, '_golf_amount_paid', true);
+        $fee_amount = (float) get_post_meta($reg_id, '_golf_fee_amount', true);
+        $has_upsell = (bool) get_post_meta($reg_id, '_golf_has_upsell', true);
+        $mulligans  = WP_Charity_Golf_CPT::get_registration_mulligans($reg_id);
+        $raffles    = WP_Charity_Golf_CPT::get_registration_raffles($reg_id);
 
-        $roster    = get_post_meta($reg_id, '_golf_roster_data', true);
-        $players   = !empty($roster['players']) && is_array($roster['players']) ? $roster['players'] : [];
-        $slot_count= !empty($package['players']) ? (int)$package['players'] : (count($players) ?: 4);
+        $roster     = get_post_meta($reg_id, '_golf_roster_data', true);
+        $players    = !empty($roster['players']) && is_array($roster['players']) ? $roster['players'] : [];
+        $slot_count = !empty($package['players']) ? (int) $package['players'] : (count($players) ?: 4);
 
         $magic_link = WP_Charity_Golf_Foursome_Portal::get_magic_link($reg_id);
         $tax        = WP_Charity_Golf_CPT::get_tax_substantiation($amount, $slot_count);
@@ -1464,19 +1455,9 @@ class WP_Charity_Golf_API {
         if (empty($check_number)) {
             $check_number = get_post_meta($reg_id, '_golf_check_number', true);
         }
-        $check_display = !empty($check_number) ? esc_html($check_number) : __('Check on File', 'shotgun-golf-pro');
-        $received_date = current_time('mysql');
+        $check_display      = !empty($check_number) ? esc_html($check_number) : __('Check on File', 'shotgun-golf-pro');
+        $received_date      = current_time('mysql');
         $formatted_received = date_i18n(get_option('date_format') . ' ' . get_option('time_format'), strtotime($received_date));
-
-        // Format dates
-        $date_formatted = $event_date ? date_i18n('l, F j, Y', strtotime($event_date)) : __('Date To Be Announced', 'shotgun-golf-pro');
-
-        // Tax details
-        $tax_deduct = number_format($tax['deductible_amount'] ?? 0, 2);
-        $total_paid = number_format($amount, 2);
-        $total_fmv  = number_format($tax['total_fmv'] ?? 0, 2);
-        $org_name   = esc_html($tax['org_name'] ?? get_bloginfo('name'));
-        $ein_str    = !empty($tax['ein']) ? " &bull; EIN: <strong>" . esc_html($tax['ein']) . "</strong>" : '';
 
         // Subject line
         $subject = sprintf(
@@ -1485,7 +1466,10 @@ class WP_Charity_Golf_API {
             $event_title,
             (int) $reg_id
         );
-        $headers = ['Content-Type: text/html; charset=UTF-8'];
+
+        $calendar_html = class_exists('WP_Charity_Golf_Calendar')
+            ? WP_Charity_Golf_Calendar::render_email_calendar_block($event_id, $reg_id, $primary, $accent)
+            : '';
 
         $spots_label = !empty($package['players']) ? sprintf(
             /* translators: %d: number of golfer spots */
@@ -1493,31 +1477,87 @@ class WP_Charity_Golf_API {
             (int) $package['players']
         ) : esc_html__('Non-Playing Sponsorship Tier', 'shotgun-golf-pro');
 
-        // Itemized rows
-        $items_html = "
-            <tr>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; color:#1e293b;'>
-                    <strong>" . esc_html($pkg_name) . "</strong>
-                    <div style='font-size:12px; color:#64748b;'>" . $spots_label . "</div>
-                </td>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; text-align:right; font-weight:600; color:#1e293b;'>
-                    $" . number_format($amount - $fee_amount, 2) . "
-                </td>
-            </tr>";
+        $items = [
+            [
+                'title'     => $pkg_name,
+                'subtitle'  => $spots_label,
+                'amount'    => max(0.0, $amount - $fee_amount),
+                'highlight' => false,
+            ],
+        ];
 
         if ($fee_amount > 0) {
-            $items_html .= "
-            <tr>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; color:#15803d;'>
-                    <strong>" . __('Donor Fee Offset Contribution', 'shotgun-golf-pro') . "</strong>
-                </td>
-                <td style='padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:14px; text-align:right; font-weight:600; color:#15803d;'>
-                    +$" . number_format($fee_amount, 2) . "
-                </td>
-            </tr>";
+            $items[] = [
+                'title'     => __('Donor Fee Offset Contribution', 'shotgun-golf-pro'),
+                'subtitle'  => '',
+                'amount'    => $fee_amount,
+                'highlight' => true,
+            ];
         }
 
-        // Perks note
+        $line_items_html = WP_Charity_Golf_Email::line_items($items, $amount, __('Total Paid in Full', 'shotgun-golf-pro'), $primary);
+
+        // Header reference row
+        $cleared_badge = WP_Charity_Golf_Email::badge(__('Payment Cleared • Paid in Full', 'shotgun-golf-pro'), 'success');
+        $ref_card_html = "
+        <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
+            <tr>
+                <td align='left' valign='middle'>
+                    <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __('Official Payment Receipt', 'shotgun-golf-pro') . "</div>
+                    <div style='font-size:18px; font-weight:800; color:#0f172a;'>Order #{$reg_id}</div>
+                </td>
+                <td align='right' valign='middle'>
+                    {$cleared_badge}
+                </td>
+            </tr>
+        </table>";
+
+        // Greeting
+        $greeting_msg = sprintf(
+            /* translators: %s: recipient name */
+            esc_html__('Dear %s,', 'shotgun-golf-pro'),
+            esc_html($name)
+        );
+        $cleared_msg = sprintf(
+            /* translators: %s: event title */
+            esc_html__('We have successfully received and cleared your payment for the <strong>%s</strong>. Your registration is confirmed in full and your official 501(c)(3) tax receipt is enclosed below.', 'shotgun-golf-pro'),
+            esc_html($event_title)
+        );
+
+        // Payment clearance summary table
+        $clearance_html = "
+        <div style='background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:16px 18px; margin:20px 0;'>
+            <div style='font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;'>
+                " . __('Payment Clearance Details', 'shotgun-golf-pro') . "
+            </div>
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='font-size:13px;'>
+                <tr>
+                    <td style='padding:4px 0; color:#64748b; width:40%;'><strong>" . __('Total Amount Received:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:4px 0; color:#0f172a; font-weight:700; font-size:15px;'>$" . number_format($amount, 2) . " USD</td>
+                </tr>
+                <tr>
+                    <td style='padding:4px 0; color:#64748b;'><strong>" . __('Payment Method:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:4px 0; color:#0f172a;'>" . __('Physical Check / Remittance', 'shotgun-golf-pro') . "</td>
+                </tr>
+                <tr>
+                    <td style='padding:4px 0; color:#64748b;'><strong>" . __('Check # / Reference:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:4px 0; color:#0f172a; font-weight:600;'><code>{$check_display}</code></td>
+                </tr>
+                <tr>
+                    <td style='padding:4px 0; color:#64748b;'><strong>" . __('Date Recorded:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:4px 0; color:#0f172a;'>{$formatted_received}</td>
+                </tr>
+            </table>
+        </div>";
+
+        // Admin notes callout
+        $notes_html = '';
+        if (!empty($admin_notes)) {
+            $notes_content = "<strong>" . __('Tournament Committee Note:', 'shotgun-golf-pro') . "</strong> " . esc_html($admin_notes);
+            $notes_html = WP_Charity_Golf_Email::callout($notes_content, 'info');
+        }
+
+        // Perks callout
         $perks_html = '';
         if ($mulligans > 0 || $raffles > 0) {
             $mulligans_txt = $mulligans > 0 ? sprintf(
@@ -1530,17 +1570,63 @@ class WP_Charity_Golf_API {
                 esc_html__('%d Raffle Tickets', 'shotgun-golf-pro'),
                 (int) $raffles
             ) : '';
-            $perks_html = "
-            <div style='background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:10px 14px; margin:16px 0; font-size:13px; color:#166534;'>
-                <strong>" . esc_html__('Included Player Perks on File:', 'shotgun-golf-pro') . "</strong> " .
-                $mulligans_txt .
-                $raffles_txt . "
+            $perks_content = "<strong>" . esc_html__('Included Player Perks on File:', 'shotgun-golf-pro') . "</strong> " . $mulligans_txt . $raffles_txt;
+            $perks_html = WP_Charity_Golf_Email::callout($perks_content, 'success');
+        }
+
+        // Centerpiece 501(c)(3) Quid Pro Quo Tax Receipt
+        $tax_data = [
+            'org_name'             => $tax['org_name'] ?? get_bloginfo('name'),
+            'ein'                  => $tax['ein'] ?? '',
+            'receipt_number'       => $reg_id,
+            'donor_name'           => $name,
+            'donor_company'        => $company,
+            'date'                 => date_i18n(get_option('date_format')),
+            'payment_method'       => sprintf(
+                /* translators: %s: check number or reference */
+                __('Physical Check (%s)', 'shotgun-golf-pro'),
+                $check_display
+            ),
+            'total_contributed'    => $amount,
+            'total_fmv'            => $tax['total_fmv'] ?? 0.0,
+            'deductible_amount'    => $tax['deductible_amount'] ?? 0.0,
+            'fmv_breakdown'        => $tax['fmv_breakdown'] ?? [],
+            'disclosure_statement' => $tax['disclosure'] ?? '',
+            'status'               => 'paid',
+            'primary_color'        => $primary,
+            'accent_color'         => $accent,
+            'pdf_download_url'     => class_exists('WP_Charity_Golf_PDF_Receipt') ? WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($reg_id) : '',
+        ];
+        $tax_html = WP_Charity_Golf_Email::tax_receipt($tax_data);
+
+        // Magic link CTA
+        $magic_link_html = '';
+        if (!empty($magic_link)) {
+            $btn = WP_Charity_Golf_Email::button(
+                __('Open Captain Portal & View FastPass →', 'shotgun-golf-pro'),
+                $magic_link,
+                [
+                    'color'        => $primary,
+                    'border_color' => $accent,
+                    'text_color'   => '#ffffff',
+                    'align'        => 'center',
+                ]
+            );
+            $magic_link_html = "
+            <div style='background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:20px; margin:24px 0; text-align:center;'>
+                <h3 style='margin:0 0 6px; color:{$primary}; font-size:16px; font-weight:700;'>
+                    " . __('Manage Your Foursome & Access Mobile FastPass', 'shotgun-golf-pro') . "
+                </h3>
+                <p style='margin:0 0 14px; font-size:13px; color:#374151; line-height:1.5;'>
+                    " . __('Finalizing player names, handicaps, or polo shirt sizes? Click below to open your private Captain Portal anytime without a password:', 'shotgun-golf-pro') . "
+                </p>
+                {$btn}
             </div>";
         }
 
-        // Roster preview
+        // Roster preview table
         $roster_html = '';
-        if (!empty($players)) {
+        if (!empty($players) && is_array($players)) {
             $roster_rows = '';
             foreach ($players as $idx => $p) {
                 $p_name  = !empty($p['name']) ? esc_html($p['name']) : __('Golfer TBD', 'shotgun-golf-pro');
@@ -1558,12 +1644,12 @@ class WP_Charity_Golf_API {
                 <h4 style='margin:0 0 8px; font-size:14px; color:{$primary}; font-weight:700; text-transform:uppercase;'>
                     " . __('Team Roster on File', 'shotgun-golf-pro') . "
                 </h4>
-                <table style='width:100%; border-collapse:collapse; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden;'>
+                <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden;'>
                     <thead>
                         <tr style='background:#f8fafc; border-bottom:1px solid #e2e8f0;'>
-                            <th style='padding:8px 10px; font-size:11px; text-align:left; color:#64748b; text-transform:uppercase;'>Golfer</th>
-                            <th style='padding:8px 10px; font-size:11px; text-align:left; color:#64748b; text-transform:uppercase;'>Polo Size</th>
-                            <th style='padding:8px 10px; font-size:11px; text-align:left; color:#64748b; text-transform:uppercase;'>Dietary / Notes</th>
+                            <th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Golfer', 'shotgun-golf-pro') . "</th>
+                            <th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Polo Size', 'shotgun-golf-pro') . "</th>
+                            <th align='left' style='padding:8px 10px; font-size:11px; color:#64748b; text-transform:uppercase;'>" . __('Dietary / Notes', 'shotgun-golf-pro') . "</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1573,209 +1659,61 @@ class WP_Charity_Golf_API {
             </div>";
         }
 
-        // Magic link CTA
-        $magic_link_html = '';
-        if (!empty($magic_link)) {
-            $magic_link_html = "
-            <div style='background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:20px; margin:24px 0; text-align:center;'>
-                <h3 style='margin:0 0 6px; color:{$primary}; font-size:16px; font-weight:700;'>
-                    " . __('Manage Your Foursome &amp; Access Mobile FastPass', 'shotgun-golf-pro') . "
-                </h3>
-                <p style='margin:0 0 14px; font-size:13px; color:#374151; line-height:1.5;'>
-                    " . __('Finalizing player names, handicaps, or polo shirt sizes? Click below to open your private Captain Portal anytime without a password:', 'shotgun-golf-pro') . "
-                </p>
-                <div>
-                    <a href='{$magic_link}' style='display:inline-block; background:{$primary}; color:#ffffff; text-decoration:none; padding:12px 26px; font-weight:700; border-radius:8px; font-size:14px; border:2px solid {$accent}; box-shadow:0 3px 6px rgba(0,0,0,0.12);'>
-                        " . __('Open Captain Portal &amp; View FastPass &rarr;', 'shotgun-golf-pro') . "
-                    </a>
-                </div>
-            </div>";
-        }
+        // Venue card
+        $venue_card_html = "
+        <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:24px 0;'>
+            <h4 style='margin:0 0 6px; font-size:13px; color:{$primary}; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>" . __('Tournament Venue & Location', 'shotgun-golf-pro') . "</h4>
+            <p style='margin:0 0 4px; font-size:15px; color:#0f172a; font-weight:700;'>" . esc_html($course) . "</p>
+            " . ($address ? "<p style='margin:0; font-size:13px; color:#64748b;'>" . esc_html($address) . "</p>" : "") . "
+        </div>";
 
-        // Admin notes callout if provided
-        $notes_html = '';
-        if (!empty($admin_notes)) {
-            $notes_html = "
-            <div style='background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:12px 14px; margin:16px 0; font-size:13px; color:#1e40af;'>
-                <strong>" . __('Tournament Committee Note:', 'shotgun-golf-pro') . "</strong> " . esc_html($admin_notes) . "
-            </div>";
-        }
+        $content_html = "
+            {$ref_card_html}
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 12px;'>
+                {$greeting_msg}
+            </p>
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 20px;'>
+                {$cleared_msg}
+            </p>
+            {$clearance_html}
+            {$notes_html}
+            {$line_items_html}
+            {$perks_html}
+            {$tax_html}
+            {$magic_link_html}
+            {$roster_html}
+            {$venue_card_html}
+            {$calendar_html}
+            <p style='font-size:13px; color:#64748b; line-height:1.5; margin:24px 0 0;'>
+                " . __('If you have any questions regarding this receipt, please contact the tournament committee directly by replying to this email.', 'shotgun-golf-pro') . "
+            </p>";
 
-        $subject = sprintf(
-            /* translators: %s: event title */
-            esc_html__('Official 501(c)(3) Tax Receipt & Payment Confirmed: %s', 'shotgun-golf-pro'),
-            $event_title
-        );
-        $headers = ['Content-Type: text/html; charset=UTF-8'];
-        $calendar_html = class_exists('WP_Charity_Golf_Calendar')
-            ? WP_Charity_Golf_Calendar::render_email_calendar_block($event_id, $reg_id, $primary, $accent)
-            : '';
-
-        $greeting_msg = sprintf(
-            /* translators: %s: recipient name */
-            esc_html__('Dear %s,', 'shotgun-golf-pro'),
-            esc_html($name)
-        );
-        $cleared_msg = sprintf(
-            /* translators: %s: event title */
-            esc_html__('We have successfully received and cleared your check payment for the <strong>%s</strong>. Your registration is confirmed in full.', 'shotgun-golf-pro'),
-            esc_html($event_title)
+        $preheader = sprintf(
+            /* translators: 1: event title, 2: order ID */
+            __('Payment cleared for %1$s (Order #%2$d) — official 501(c)(3) tax receipt enclosed', 'shotgun-golf-pro'),
+            $event_title,
+            (int) $reg_id
         );
 
-        // Build Email Body
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset='utf-8'>
-            <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-            <title>{$subject}</title>
-        </head>
-        <body style='margin:0; padding:20px; background-color:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
-                <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:640px; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,0.06); border:1px solid #e2e8f0;' border='0' cellspacing='0' cellpadding='0'>
-                            
-                            <!-- Header Bar -->
-                            <tr>
-                                <td style='background-color:{$primary}; padding:32px 28px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 10px; font-size:24px; font-weight:800; line-height:1.25;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:14px;'>
-                                        {$date_formatted} &bull; " . esc_html($course) . "
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Body Content -->
-                            <tr>
-                                <td style='padding:28px;'>
-                                    
-                                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
-                                        <div>
-                                            <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700;'>" . __('Official Payment Receipt', 'shotgun-golf-pro') . "</div>
-                                            <div style='font-size:18px; font-weight:800; color:#0f172a;'>Order #{$reg_id}</div>
-                                        </div>
-                                        <div>
-                                            <span style='background:#dcfce7; color:#166534; font-weight:800; padding:6px 14px; border-radius:20px; font-size:12px; border:1px solid #86efac; text-transform:uppercase; display:inline-block;'>
-                                                ✓ " . __('Payment Cleared &bull; Paid in Full', 'shotgun-golf-pro') . "
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <p style='font-size:15px; color:#334155; line-height:1.5; margin:0 0 12px;'>
-                                        {$greeting_msg}
-                                    </p>
-                                    <p style='font-size:15px; color:#334155; line-height:1.5; margin:0 0 20px;'>
-                                        {$cleared_msg}
-                                    </p>
-
-                                    <!-- Payment Clearance Details Box -->
-                                    <div style='background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:16px 18px; margin:20px 0;'>
-                                        <div style='font-size:12px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;'>
-                                            " . __('Payment Clearance Details', 'shotgun-golf-pro') . "
-                                        </div>
-                                        <table style='width:100%; border-collapse:collapse; font-size:13px;'>
-                                            <tr>
-                                                <td style='padding:4px 0; color:#64748b; width:40%;'><strong>" . __('Total Amount Received:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:4px 0; color:#0f172a; font-weight:700; font-size:15px;'>$" . number_format($amount, 2) . " USD</td>
-                                            </tr>
-                                            <tr>
-                                                <td style='padding:4px 0; color:#64748b;'><strong>" . __('Payment Method:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:4px 0; color:#0f172a;'>" . __('Physical Check / Remittance', 'shotgun-golf-pro') . "</td>
-                                            </tr>
-                                            <tr>
-                                                <td style='padding:4px 0; color:#64748b;'><strong>" . __('Check # / Reference:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:4px 0; color:#0f172a; font-weight:600;'><code>{$check_display}</code></td>
-                                            </tr>
-                                            <tr>
-                                                <td style='padding:4px 0; color:#64748b;'><strong>" . __('Date Recorded:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:4px 0; color:#0f172a;'>{$formatted_received}</td>
-                                            </tr>
-                                        </table>
-                                    </div>
-
-                                    {$notes_html}
-
-                                    <!-- Itemized Table -->
-                                    <div style='margin:20px 0;'>
-                                        <table style='width:100%; border-collapse:collapse; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;'>
-                                            <thead>
-                                                <tr style='background:#f1f5f9;'>
-                                                    <th style='padding:10px 12px; font-size:12px; text-align:left; color:#64748b; text-transform:uppercase;'>" . __('Package / Tier Details', 'shotgun-golf-pro') . "</th>
-                                                    <th style='padding:10px 12px; font-size:12px; text-align:right; color:#64748b; text-transform:uppercase;'>" . __('Amount', 'shotgun-golf-pro') . "</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {$items_html}
-                                            </tbody>
-                                            <tfoot>
-                                                <tr style='background:#f8fafc;'>
-                                                    <td style='padding:12px; font-size:14px; font-weight:800; color:{$primary}; border-top:2px solid #cbd5e1;'>" . __('Total Paid in Full', 'shotgun-golf-pro') . "</td>
-                                                    <td style='padding:12px; font-size:16px; font-weight:800; text-align:right; color:{$primary}; border-top:2px solid #cbd5e1;'>$" . number_format($amount, 2) . "</td>
-                                                </tr>
-                                            </tfoot>
-                                        </table>
-                                    </div>
-
-                                    {$perks_html}
-
-                                    <!-- Official 501(c)(3) Quid Pro Quo Tax Substantiation Box -->
-                                    <div style='background:#fdfcf7; border:2px dashed #d4c5a9; padding:20px; border-radius:8px; margin:24px 0; font-size:13px; color:#44403c;'>
-                                        <div style='border-bottom:1px solid #e7e2d4; padding-bottom:8px; margin-bottom:12px;'>
-                                            <h4 style='margin:0; color:{$primary}; font-size:15px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;'>
-                                                " . __('Official 501(c)(3) Charitable Tax Substantiation', 'shotgun-golf-pro') . "
-                                            </h4>
-                                        </div>
-                                        <p style='margin:0 0 10px;'><strong>{$org_name}</strong>{$ein_str}</p>
-                                        <div style='margin:12px 0; font-size:13px;'>
-                                            <p style='margin:4px 0;'><strong>" . __('Total Amount Received:', 'shotgun-golf-pro') . "</strong> \${$total_paid}</p>
-                                            <p style='margin:4px 0;'><strong>" . __('Fair Market Value of Goods/Meals Provided:', 'shotgun-golf-pro') . "</strong> \${$total_fmv}</p>
-                                            <p style='margin:8px 0; font-size:14px;'><strong>" . __('Eligible Charitable Tax Deduction:', 'shotgun-golf-pro') . "</strong> <span style='background:#dcfce7; color:#166534; font-weight:800; padding:3px 10px; border-radius:4px;'>\${$tax_deduct}</span></p>
-                                        </div>
-                                        <p style='margin:10px 0 0; font-size:11px; color:#78716c; line-height:1.4;'>
-                                            " . __('In accordance with IRS Section 170(f)(8), no goods or services were provided in exchange for this contribution other than the recreational greens privileges and tournament luncheon described above. Please retain this official receipt for your CPA and tax archives.', 'shotgun-golf-pro') . "
-                                        </p>
-                                    </div>
-
-                                    {$magic_link_html}
-                                    {$roster_html}
-
-                                    <!-- Event Schedule & Location Card -->
-                                    <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:24px 0;'>
-                                        <h4 style='margin:0 0 8px; font-size:14px; color:{$primary}; font-weight:700;'>" . __('Tournament Venue & Location', 'shotgun-golf-pro') . "</h4>
-                                        <p style='margin:0 0 4px; font-size:14px; color:#1e293b; font-weight:600;'>" . esc_html($course) . "</p>
-                                        <p style='margin:0; font-size:13px; color:#64748b;'>" . esc_html($address) . "</p>
-                                    </div>
-
-                                    {$calendar_html}
-
-                                    <p style='font-size:13px; color:#64748b; line-height:1.5; margin:24px 0 0;'>
-                                        " . __('If you have questions regarding your check payment, sponsorship display, or player changes, simply reply directly to this email.', 'shotgun-golf-pro') . "
-                                    </p>
-                                </td>
-                            </tr>
-
-                            <!-- Footer -->
-                            <tr>
-                                <td style='background:#f1f5f9; padding:20px 28px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;'>
-                                    <p style='margin:0 0 4px;'><strong>" . esc_html(get_bloginfo('name')) . "</strong></p>
-                                    <p style='margin:0;'>" . __('Automated tournament confirmation dispatched by Shotgun Pro for WordPress.', 'shotgun-golf-pro') . "</p>
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-            </table>
-        </body>
-        </html>";
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
 
         $attachments = [];
+
+        $settings   = get_option('shotgun_pro_golf_settings', []);
+        $attach_pdf = !isset($settings['attach_pdf_receipt']) || !empty($settings['attach_pdf_receipt']);
+        if ($attach_pdf && class_exists('WP_Charity_Golf_PDF_Receipt') && $amount > 0 && !empty($tax_data)) {
+            $pdf_file = WP_Charity_Golf_PDF_Receipt::get_pdf_file_path($reg_id, $tax_data);
+            if (!empty($pdf_file) && file_exists($pdf_file)) {
+                $attachments[] = $pdf_file;
+            }
+        }
         if (class_exists('WP_Charity_Golf_Calendar')) {
             $ics_file = WP_Charity_Golf_Calendar::get_ics_file_path($event_id, $reg_id);
             if (!empty($ics_file) && file_exists($ics_file)) {
@@ -1783,7 +1721,7 @@ class WP_Charity_Golf_API {
             }
         }
 
-        $sent = wp_mail($email, $subject, $body, $headers, $attachments);
+        $sent = WP_Charity_Golf_Email::send($email, $subject, $body, $attachments);
 
         if ($sent) {
             update_post_meta($reg_id, '_golf_receipt_sent_at', current_time('mysql'));
@@ -1802,7 +1740,7 @@ class WP_Charity_Golf_API {
                     esc_html__('Official 501(c)(3) tax receipt dispatched to %s', 'shotgun-golf-pro'),
                     $email
                 )
-                : esc_html__('Failed to send email via wp_mail.', 'shotgun-golf-pro')
+                : esc_html__('Failed to send email via wp_mail.', 'shotgun-golf-pro'),
         ];
     }
 
@@ -1909,77 +1847,67 @@ class WP_Charity_Golf_API {
         string $notes = ''
     ): void {
         $event_title = get_the_title($event_id) ?: __('Charity Golf Tournament', 'shotgun-golf-pro');
-        $primary     = get_post_meta($event_id, '_golf_primary_color', true) ?: '#123e25';
-        $accent      = get_post_meta($event_id, '_golf_accent_color', true) ?: '#c99738';
-        $course      = get_post_meta($event_id, '_golf_course_name', true) ?: '';
-        $date        = get_post_meta($event_id, '_golf_event_date', true);
-        $date_str    = $date ? gmdate('l, F j, Y', strtotime($date)) : '';
+        $colors      = WP_Charity_Golf_CPT::get_event_colors($event_id);
+        $primary     = esc_attr($colors['primary'] ?? '#123e25');
+        $accent      = esc_attr($colors['accent'] ?? '#c99738');
 
         $subject = sprintf(
             /* translators: %s: event title */
             esc_html__('Official Standby Waitlist Confirmation: %s', 'shotgun-golf-pro'),
             $event_title
         );
-        $headers = [
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_bloginfo('name') . ' <' . get_option('admin_email') . '>',
-        ];
 
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head><meta charset='utf-8'></head>
-        <body style='margin:0; padding:24px 12px; background:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
+        $notice_box = "
+        <h4 style='margin:0 0 6px; color:#166534; font-size:14px; font-weight:700;'>" . __('How Standby Spot Releases Work:', 'shotgun-golf-pro') . "</h4>
+        <p style='margin:0; font-size:13px; color:#374151; line-height:1.5;'>" . __('When a registered team cancels or additional course capacity is released, our tournament committee immediately emails you a private, time-locked link allowing you to complete checkout and claim your spot.', 'shotgun-golf-pro') . "</p>";
+        $how_it_works_html = WP_Charity_Golf_Email::callout($notice_box, 'success');
+
+        $status_badge = WP_Charity_Golf_Email::badge(__('Standby Registered', 'shotgun-golf-pro'), 'warning');
+
+        $content_html = "
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
                 <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:600px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(0,0,0,0.06);'>
-                            <tr>
-                                <td style='background:{$primary}; padding:30px 24px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 8px; font-size:22px; font-weight:800;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:13px;'>
-                                        " . esc_html($date_str . ($course ? ' &bull; ' . $course : '')) . "
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td style='padding:28px;'>
-                                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
-                                        <div style='font-size:12px; color:#64748b; font-weight:700; text-transform:uppercase;'>Waitlist Priority #{$reg_id}</div>
-                                        <span style='background:#fef3c7; color:#92400e; font-weight:700; padding:3px 10px; border-radius:12px; font-size:11px; text-transform:uppercase; border:1px solid #fde68a;'>Standby Registered</span>
-                                    </div>
-                                    <p style='font-size:15px; color:#334155; margin:0 0 14px;'>Dear <strong>" . esc_html($name) . "</strong>,</p>
-                                    <p style='font-size:15px; color:#334155; line-height:1.5; margin:0 0 18px;'>
-                                        Thank you for requesting to join the <strong>" . esc_html($event_title) . "</strong>! The player field is currently at maximum capacity, but we have placed your reservation on our <strong>Official Standby Priority Queue</strong>.
-                                    </p>
-                                    <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:20px 0;'>
-                                        <div style='font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600; margin-bottom:4px;'>Requested Tier:</div>
-                                        <div style='font-size:16px; color:#0f172a; font-weight:700;'>" . esc_html($pkg_name) . " (" . intval($player_count) . " Golfer" . ($player_count > 1 ? 's' : '') . ")</div>
-                                    </div>
-                                    <div style='background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:16px; margin:20px 0;'>
-                                        <h4 style='margin:0 0 6px; color:#166534; font-size:14px; font-weight:700;'>How Standby Spot Releases Work:</h4>
-                                        <p style='margin:0; font-size:13px; color:#374151; line-height:1.5;'>
-                                            If a registered foursome cancels, reschedules, or an open spot becomes available, our committee will immediately email you a private, time-locked link allowing you to complete your checkout and claim your spot.
-                                        </p>
-                                    </div>
-                                    <p style='font-size:13px; color:#64748b; margin:20px 0 0;'>
-                                        If you have any questions or wish to update your player count, simply reply directly to this email.
-                                    </p>
-                                </td>
-                            </tr>
-                        </table>
+                    <td align='left' valign='middle'>
+                        <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __('Waitlist Priority Reference', 'shotgun-golf-pro') . "</div>
+                        <div style='font-size:18px; font-weight:800; color:#0f172a;'>Waitlist Position #{$reg_id}</div>
                     </td>
+                    <td align='right' valign='middle'>{$status_badge}</td>
                 </tr>
             </table>
-        </body>
-        </html>";
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 14px;'>Dear <strong>" . esc_html($name) . "</strong>,</p>
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 18px;'>
+                " . sprintf(
+                    /* translators: %s: event title */
+                    esc_html__('Thank you for requesting to join the %s! The tournament player field is currently at capacity, but we have placed your reservation on our Official Standby Priority Queue.', 'shotgun-golf-pro'),
+                    '<strong>' . esc_html($event_title) . '</strong>'
+                ) . "
+            </p>
+            <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin:20px 0;'>
+                <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; margin-bottom:4px;'>" . __('Requested Package Tier:', 'shotgun-golf-pro') . "</div>
+                <div style='font-size:16px; color:#0f172a; font-weight:700;'>" . esc_html($pkg_name) . " (" . intval($player_count) . " Golfer" . ($player_count > 1 ? 's' : '') . ")</div>
+            </div>
+            {$how_it_works_html}
+            <p style='font-size:13px; color:#64748b; line-height:1.5; margin:20px 0 0;'>
+                " . __('If you have any questions or wish to update your player count, simply reply directly to this email.', 'shotgun-golf-pro') . "
+            </p>";
 
-        wp_mail($email, $subject, $body, $headers);
+        $preheader = sprintf(
+            /* translators: 1: event title, 2: waitlist position */
+            __('Standby priority confirmation for %1$s — position #%2$d held', 'shotgun-golf-pro'),
+            $event_title,
+            (int) $reg_id
+        );
+
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
+
+        WP_Charity_Golf_Email::send($email, $subject, $body);
 
         // Notify committee & organizers of waitlist standby entry
         self::send_organizer_waitlist_alert(
@@ -1995,9 +1923,6 @@ class WP_Charity_Golf_API {
         );
     }
 
-    /**
-     * Dispatch luxury branded email alerts to tournament committee members upon registration.
-     */
     private static function send_organizer_registration_alert(
         int $reg_id,
         int $event_id,
@@ -2034,9 +1959,6 @@ class WP_Charity_Golf_API {
         }
 
         $event_title = get_the_title($event_id) ?: __('Charity Golf Tournament', 'shotgun-golf-pro');
-        $event_date  = get_post_meta($event_id, '_golf_event_date', true);
-        $date_str    = $event_date ? gmdate('l, F j, Y', strtotime($event_date)) : '';
-        $course      = get_post_meta($event_id, '_golf_course_name', true);
         $colors      = WP_Charity_Golf_CPT::get_event_colors($event_id);
         $primary     = esc_attr($colors['primary'] ?? '#123e25');
         $accent      = esc_attr($colors['accent'] ?? '#c99738');
@@ -2075,7 +1997,7 @@ class WP_Charity_Golf_API {
                 </div>
                 <div>
                     <a href='" . esc_url($logo_url) . "' target='_blank' style='display:inline-block; background:#0f172a; color:#ffffff; font-size:12px; font-weight:700; text-decoration:none; padding:9px 18px; border-radius:6px; box-shadow:0 2px 4px rgba(0,0,0,0.1);'>
-                        " . __('Download High-Res Logo Asset &rarr;', 'shotgun-golf-pro') . "
+                        " . __('Download High-Res Logo Asset →', 'shotgun-golf-pro') . "
                     </a>
                 </div>
                 <div style='font-size:11px; color:#64748b; margin-top:8px;'>
@@ -2086,17 +2008,20 @@ class WP_Charity_Golf_API {
 
         // Status badge & payment guidance
         if ($payment_status === 'pending_check') {
-            $status_badge = "<span style='background:#fef3c7; color:#92400e; font-weight:700; padding:4px 12px; border-radius:14px; font-size:11px; border:1px solid #fde68a; text-transform:uppercase;'>" . __('Action Required: Check Payment Due', 'shotgun-golf-pro') . "</span>";
-            $status_notice = "
-            <div style='background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px 16px; margin:18px 0; font-size:13px; color:#92400e; line-height:1.4;'>
-                <strong>" . __('Offline Payment Pending:', 'shotgun-golf-pro') . "</strong> " . __('This registrant reserved with Pay by Check. Verify physical check receipt or check-in morning collection before marking as Paid.', 'shotgun-golf-pro') . "
-            </div>";
+            $status_badge = WP_Charity_Golf_Email::badge(__('Action Required: Check Payment Due', 'shotgun-golf-pro'), 'warning');
+            $status_notice = WP_Charity_Golf_Email::callout(
+                '<strong>' . __('Offline Payment Pending:', 'shotgun-golf-pro') . '</strong> ' . __('This registrant reserved with Pay by Check. Verify physical check receipt or check-in morning collection before marking as Paid.', 'shotgun-golf-pro'),
+                'warning'
+            );
         } else {
-            $status_badge = "<span style='background:#dcfce7; color:#166534; font-weight:700; padding:4px 12px; border-radius:14px; font-size:11px; border:1px solid #86efac; text-transform:uppercase;'>" . sprintf(
-                /* translators: %s: payment method */
-                esc_html__('Paid in Full &bull; %s', 'shotgun-golf-pro'),
-                strtoupper($payment_method)
-            ) . "</span>";
+            $status_badge = WP_Charity_Golf_Email::badge(
+                sprintf(
+                    /* translators: %s: payment method */
+                    __('Paid in Full • %s', 'shotgun-golf-pro'),
+                    strtoupper($payment_method)
+                ),
+                'success'
+            );
             $status_notice = '';
         }
 
@@ -2129,129 +2054,100 @@ class WP_Charity_Golf_API {
             ? sprintf('[New Sponsor] %s - %s ($%s)', ($company ?: $name), $package['name'], number_format($amount, 2))
             : sprintf('[New Registration] %s - %s ($%s)', $name, $package['name'], number_format($amount, 2));
 
-        $headers = [
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_bloginfo('name') . ' <' . get_option('admin_email') . '>',
-        ];
+        $preheader = sprintf(
+            /* translators: 1: type, 2: registrant name, 3: package name */
+            __('New %1$s recorded: %2$s registered for %3$s', 'shotgun-golf-pro'),
+            $type_badge,
+            $display_name,
+            $package['name']
+        );
 
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head><meta charset='utf-8'></head>
-        <body style='margin:0; padding:24px 12px; background:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
+        $content_html = "
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:18px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
                 <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:620px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(0,0,0,0.06);'>
-                            
-                            <!-- Header -->
-                            <tr>
-                                <td style='background:{$primary}; padding:28px 24px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . " &bull; " . __('Committee Alert', 'shotgun-golf-pro') . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 6px; font-size:22px; font-weight:800;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:13px;'>
-                                        " . esc_html($date_str . ($course ? ' &bull; ' . $course : '')) . "
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Body Content -->
-                            <tr>
-                                <td style='padding:28px;'>
-                                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
-                                        <div style='font-size:12px; color:#64748b; font-weight:700; text-transform:uppercase;'>Registration #{$reg_id} &bull; {$type_badge}</div>
-                                        <div>{$status_badge}</div>
-                                    </div>
-
-                                    <h2 style='font-size:18px; color:#0f172a; margin:0 0 16px; font-weight:700;'>
-                                        " . sprintf(
-                                            /* translators: %s: registration or sponsorship type */
-                                            esc_html__('New %s Recorded', 'shotgun-golf-pro'),
-                                            $type_badge
-                                        ) . "
-                                    </h2>
-
-                                    <!-- Key Details Grid -->
-                                    <table width='100%' style='border-collapse:collapse; margin-bottom:16px;'>
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; width:35%; border-bottom:1px solid #f1f5f9;'><strong>" . __('Contact Name:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($name) . "</td>
-                                        </tr>
-                                        " . ($company ? "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Company / Org:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($company) . "</td>
-                                        </tr>" : "") . "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Email Address:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='mailto:" . esc_attr($email) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($email) . "</a></td>
-                                        </tr>
-                                        " . ($phone ? "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Phone Number:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='tel:" . esc_attr($phone) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($phone) . "</a></td>
-                                        </tr>" : "") . "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Package / Tier:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'>" . esc_html($package['name']) . "</td>
-                                        </tr>
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Total Amount:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:16px; color:#15803d; font-weight:800; border-bottom:1px solid #f1f5f9;'>$" . number_format($amount, 2) . "</td>
-                                        </tr>
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Super Ticket Upsell:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:13px; color:#0f172a; border-bottom:1px solid #f1f5f9;'>" . ($has_upsell ? '<span style="color:#15803d; font-weight:700;">' . __('Yes (Mulligans &amp; Raffles Added)', 'shotgun-golf-pro') . '</span>' : __('None', 'shotgun-golf-pro')) . "</td>
-                                        </tr>
-                                    </table>
-
-                                    {$status_notice}
-                                    {$logo_html}
-                                    {$roster_preview}
-
-                                    <!-- Committee Action CTAs -->
-                                    <div style='margin-top:24px; padding-top:20px; border-top:1px solid #e2e8f0; text-align:center;'>
-                                        <a href='{$kiosk_url}' style='display:inline-block; background:{$primary}; color:#ffffff; font-size:13px; font-weight:700; text-decoration:none; padding:10px 20px; border-radius:6px; margin:4px; border:1px solid {$accent};'>
-                                            " . __('Open Tournament Roster Desk &rarr;', 'shotgun-golf-pro') . "
-                                        </a>
-                                        " . (!empty($magic_link) ? "
-                                        <a href='{$magic_link}' style='display:inline-block; background:#f1f5f9; color:#0f172a; font-size:13px; font-weight:700; text-decoration:none; padding:10px 20px; border-radius:6px; margin:4px; border:1px solid #cbd5e1;'>
-                                            " . __('View Captain Roster Portal &rarr;', 'shotgun-golf-pro') . "
-                                        </a>" : "") . "
-                                        <a href='{$reg_admin_url}' style='display:inline-block; background:#ffffff; color:#64748b; font-size:12px; font-weight:600; text-decoration:none; padding:10px 16px; border-radius:6px; margin:4px; border:1px solid #e2e8f0;'>
-                                            " . __('Edit in WP Admin', 'shotgun-golf-pro') . "
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Footer -->
-                            <tr>
-                                <td style='background:#f8fafc; padding:16px 24px; text-align:center; font-size:11px; color:#64748b; border-top:1px solid #e2e8f0;'>
-                                    <p style='margin:0;'>" . sprintf(
-                                        /* translators: %d: number of recipients */
-                                        esc_html__('Dispatched to %d committee recipient(s) by Shotgun Pro for WordPress.', 'shotgun-golf-pro'),
-                                        (int) count($recipients)
-                                    ) . "</p>
-                                </td>
-                            </tr>
-                        </table>
+                    <td align='left' valign='middle'>
+                        <div style='font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>Registration #{$reg_id} &bull; {$type_badge}</div>
                     </td>
+                    <td align='right' valign='middle'>{$status_badge}</td>
                 </tr>
             </table>
-        </body>
-        </html>";
 
-        wp_mail($recipients, $subject, $body, $headers);
+            <h2 style='font-size:18px; color:#0f172a; margin:0 0 16px; font-weight:700;'>
+                " . sprintf(
+                    /* translators: %s: registration or sponsorship type */
+                    esc_html__('New %s Recorded', 'shotgun-golf-pro'),
+                    $type_badge
+                ) . "
+            </h2>
+
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='border-collapse:collapse; margin-bottom:16px;'>
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; width:35%; border-bottom:1px solid #f1f5f9;'><strong>" . __('Contact Name:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($name) . "</td>
+                </tr>
+                " . ($company ? "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Company / Org:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($company) . "</td>
+                </tr>" : "") . "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Email Address:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='mailto:" . esc_attr($email) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($email) . "</a></td>
+                </tr>
+                " . ($phone ? "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Phone Number:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='tel:" . esc_attr($phone) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($phone) . "</a></td>
+                </tr>" : "") . "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Package / Tier:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'>" . esc_html($package['name']) . "</td>
+                </tr>
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Total Amount:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:16px; color:#15803d; font-weight:800; border-bottom:1px solid #f1f5f9;'>$" . number_format($amount, 2) . "</td>
+                </tr>
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Super Ticket Upsell:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:13px; color:#0f172a; border-bottom:1px solid #f1f5f9;'>" . ($has_upsell ? '<span style="color:#15803d; font-weight:700;">' . __('Yes (Mulligans &amp; Raffles Added)', 'shotgun-golf-pro') . '</span>' : __('None', 'shotgun-golf-pro')) . "</td>
+                </tr>
+            </table>
+
+            {$status_notice}
+            {$logo_html}
+            {$roster_preview}
+
+            <div style='margin-top:24px; padding-top:20px; border-top:1px solid #e2e8f0; text-align:center;'>
+                <a href='{$kiosk_url}' style='display:inline-block; background:{$primary}; color:#ffffff; font-size:13px; font-weight:700; text-decoration:none; padding:10px 20px; border-radius:6px; margin:4px; border:1px solid {$accent};'>
+                    " . __('Open Tournament Roster Desk →', 'shotgun-golf-pro') . "
+                </a>
+                " . (!empty($magic_link) ? "
+                <a href='{$magic_link}' style='display:inline-block; background:#f1f5f9; color:#0f172a; font-size:13px; font-weight:700; text-decoration:none; padding:10px 20px; border-radius:6px; margin:4px; border:1px solid #cbd5e1;'>
+                    " . __('View Captain Roster Portal →', 'shotgun-golf-pro') . "
+                </a>" : "") . "
+                <a href='{$reg_admin_url}' style='display:inline-block; background:#ffffff; color:#64748b; font-size:12px; font-weight:600; text-decoration:none; padding:10px 16px; border-radius:6px; margin:4px; border:1px solid #e2e8f0;'>
+                    " . __('Edit in WP Admin', 'shotgun-golf-pro') . "
+                </a>
+            </div>";
+
+        $footer_note = sprintf(
+            /* translators: %d: number of recipients */
+            __('Dispatched to %d committee recipient(s) by Shotgun Golf Pro for WordPress.', 'shotgun-golf-pro'),
+            (int) count($recipients)
+        );
+
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'footer_note'   => $footer_note,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
+
+        WP_Charity_Golf_Email::send($recipients, $subject, $body);
     }
-
-    /**
-     * Dispatch luxury branded email alerts to tournament committee members upon new standby waitlist entry.
-     */
     private static function send_organizer_waitlist_alert(
         int $reg_id,
         int $event_id,
@@ -2282,122 +2178,96 @@ class WP_Charity_Golf_API {
 
         $waitlist_admin_url = admin_url('admin.php?page=golf-roster-checkin&tab=waitlist');
 
-        $subject = sprintf('[New Waitlist Request] %s - %s (%d Golfer%s)', $name, $pkg_name, $player_count, $player_count > 1 ? 's' : '');
+        $subject = sprintf(
+            /* translators: 1: applicant name, 2: package name, 3: player count */
+            __('[New Waitlist Request] %1$s - %2$s (%3$d Golfer%4$s)', 'shotgun-golf-pro'),
+            $name,
+            $pkg_name,
+            $player_count,
+            $player_count > 1 ? 's' : ''
+        );
 
-        $headers = [
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_bloginfo('name') . ' <' . get_option('admin_email') . '>',
-        ];
+        $status_badge = WP_Charity_Golf_Email::badge(__('Standby Waiting', 'shotgun-golf-pro'), 'warning');
 
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head><meta charset='utf-8'></head>
-        <body style='margin:0; padding:24px 12px; background:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
+        $content_html = "
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:18px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
                 <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:620px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(0,0,0,0.06);'>
-                            
-                            <!-- Header -->
-                            <tr>
-                                <td style='background:{$primary}; padding:28px 24px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . " &bull; " . __('Committee Alert', 'shotgun-golf-pro') . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 6px; font-size:22px; font-weight:800;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:13px;'>
-                                        " . __('New Standby Priority Queue Submission', 'shotgun-golf-pro') . "
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Body Content -->
-                            <tr>
-                                <td style='padding:28px;'>
-                                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
-                                        <div style='font-size:12px; color:#64748b; font-weight:700; text-transform:uppercase;'>Waitlist Priority #{$reg_id}</div>
-                                        <span style='background:#fef3c7; color:#92400e; font-weight:700; padding:4px 12px; border-radius:14px; font-size:11px; border:1px solid #fde68a; text-transform:uppercase;'>Standby Waiting</span>
-                                    </div>
-
-                                    <h2 style='font-size:18px; color:#0f172a; margin:0 0 16px; font-weight:700;'>
-                                        " . __('New Golfer / Team Standby Request', 'shotgun-golf-pro') . "
-                                    </h2>
-
-                                    <!-- Key Details Grid -->
-                                    <table width='100%' style='border-collapse:collapse; margin-bottom:16px;'>
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; width:35%; border-bottom:1px solid #f1f5f9;'><strong>" . __('Applicant Name:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($name) . "</td>
-                                        </tr>
-                                        " . ($company ? "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Company / Org:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($company) . "</td>
-                                        </tr>" : "") . "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Email Address:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='mailto:" . esc_attr($email) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($email) . "</a></td>
-                                        </tr>
-                                        " . ($phone ? "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Phone Number:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='tel:" . esc_attr($phone) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($phone) . "</a></td>
-                                        </tr>" : "") . "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Requested Package:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'>" . esc_html($pkg_name) . "</td>
-                                        </tr>
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Player Spots:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'>" . sprintf(
-                                                /* translators: 1: player count, 2: plural suffix 's' or empty */
-                                                esc_html__('%1$d Golfer%2$s', 'shotgun-golf-pro'),
-                                                (int) $player_count,
-                                                $player_count > 1 ? 's' : ''
-                                            ) . "</td>
-                                        </tr>
-                                        " . ($notes ? "
-                                        <tr>
-                                            <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Notes / Comments:', 'shotgun-golf-pro') . "</strong></td>
-                                            <td style='padding:8px 0; font-size:13px; color:#334155; line-height:1.4; border-bottom:1px solid #f1f5f9;'>" . esc_html($notes) . "</td>
-                                        </tr>" : "") . "
-                                    </table>
-
-                                    <!-- Committee Action CTAs -->
-                                    <div style='margin-top:24px; padding-top:20px; border-top:1px solid #e2e8f0; text-align:center;'>
-                                        <a href='{$waitlist_admin_url}' style='display:inline-block; background:{$primary}; color:#ffffff; font-size:13px; font-weight:700; text-decoration:none; padding:11px 24px; border-radius:6px; border:1px solid {$accent}; box-shadow:0 2px 4px rgba(0,0,0,0.1);'>
-                                            " . __('Review Waitlist Queue &amp; Release Spots &rarr;', 'shotgun-golf-pro') . "
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Footer -->
-                            <tr>
-                                <td style='background:#f8fafc; padding:16px 24px; text-align:center; font-size:11px; color:#64748b; border-top:1px solid #e2e8f0;'>
-                                    <p style='margin:0;'>" . sprintf(
-                                        /* translators: %d: number of recipients */
-                                        esc_html__('Dispatched to %d committee recipient(s) by Shotgun Pro for WordPress.', 'shotgun-golf-pro'),
-                                        (int) count($recipients)
-                                    ) . "</p>
-                                </td>
-                            </tr>
-                        </table>
+                    <td align='left' valign='middle'>
+                        <div style='font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>Waitlist Priority #{$reg_id}</div>
                     </td>
+                    <td align='right' valign='middle'>{$status_badge}</td>
                 </tr>
             </table>
-        </body>
-        </html>";
 
-        wp_mail($recipients, $subject, $body, $headers);
+            <h2 style='font-size:18px; color:#0f172a; margin:0 0 16px; font-weight:700;'>
+                " . __('New Golfer / Team Standby Request', 'shotgun-golf-pro') . "
+            </h2>
+
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='border-collapse:collapse; margin-bottom:16px;'>
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; width:35%; border-bottom:1px solid #f1f5f9;'><strong>" . __('Applicant Name:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($name) . "</td>
+                </tr>
+                " . ($company ? "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Company / Org:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($company) . "</td>
+                </tr>" : "") . "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Email Address:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='mailto:" . esc_attr($email) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($email) . "</a></td>
+                </tr>
+                " . ($phone ? "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Phone Number:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'><a href='tel:" . esc_attr($phone) . "' style='color:#0284c7; text-decoration:none;'>" . esc_html($phone) . "</a></td>
+                </tr>" : "") . "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Requested Tier:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'>" . esc_html($pkg_name) . "</td>
+                </tr>
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Player Spots:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'>" . intval($player_count) . " " . __('Golfer(s)', 'shotgun-golf-pro') . "</td>
+                </tr>
+                " . ($notes ? "
+                <tr>
+                    <td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Applicant Notes:', 'shotgun-golf-pro') . "</strong></td>
+                    <td style='padding:8px 0; font-size:13px; color:#334155; border-bottom:1px solid #f1f5f9;'><em>" . esc_html($notes) . "</em></td>
+                </tr>" : "") . "
+            </table>
+
+            <div style='margin-top:24px; padding-top:20px; border-top:1px solid #e2e8f0; text-align:center;'>
+                <a href='{$waitlist_admin_url}' style='display:inline-block; background:{$primary}; color:#ffffff; font-size:13px; font-weight:700; text-decoration:none; padding:10px 20px; border-radius:6px; border:1px solid {$accent};'>
+                    " . __('Open Standby Queue in WP Admin →', 'shotgun-golf-pro') . "
+                </a>
+            </div>";
+
+        $preheader = sprintf(
+            /* translators: 1: applicant name, 2: player count */
+            __('New standby waitlist entry: %1$s submitted request for %2$d golfer(s)', 'shotgun-golf-pro'),
+            $name,
+            (int) $player_count
+        );
+
+        $footer_note = sprintf(
+            /* translators: %d: number of recipients */
+            __('Dispatched to %d committee recipient(s) by Shotgun Golf Pro for WordPress.', 'shotgun-golf-pro'),
+            (int) count($recipients)
+        );
+
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'footer_note'   => $footer_note,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
+
+        WP_Charity_Golf_Email::send($recipients, $subject, $body);
     }
-
-    /**
-     * Dispatch an urgent, luxury branded roster completion reminder to team captain.
-     */
     public static function send_captain_roster_reminder(int $reg_id): bool {
         $reg = get_post($reg_id);
         if (!$reg || $reg->post_type !== 'golf_registration') {
@@ -2411,9 +2281,6 @@ class WP_Charity_Golf_API {
 
         $event_id    = (int) get_post_meta($reg_id, '_golf_event_id', true) ?: WP_Charity_Golf_CPT::get_active_event_id();
         $event_title = get_the_title($event_id) ?: __('Charity Golf Tournament', 'shotgun-golf-pro');
-        $event_date  = get_post_meta($event_id, '_golf_event_date', true);
-        $date_str    = $event_date ? gmdate('l, F j, Y', strtotime($event_date)) : '';
-        $course      = get_post_meta($event_id, '_golf_course_name', true);
         $colors      = WP_Charity_Golf_CPT::get_event_colors($event_id);
         $primary     = esc_attr($colors['primary'] ?? '#123e25');
         $accent      = esc_attr($colors['accent'] ?? '#c99738');
@@ -2436,8 +2303,8 @@ class WP_Charity_Golf_API {
         $filled_players = [];
         if (is_array($players)) {
             foreach ($players as $p) {
-                $name = trim($p['name'] ?? '');
-                if (!empty($name) && strcasecmp($name, 'Golfer TBD') !== 0 && strcasecmp($name, 'TBD') !== 0 && strcasecmp($name, 'Player TBD') !== 0) {
+                $p_name = trim($p['name'] ?? '');
+                if (!empty($p_name) && strcasecmp($p_name, 'Golfer TBD') !== 0 && strcasecmp($p_name, 'TBD') !== 0 && strcasecmp($p_name, 'Player TBD') !== 0) {
                     $filled_players[] = $p;
                 }
             }
@@ -2453,12 +2320,7 @@ class WP_Charity_Golf_API {
             esc_html__('[Action Required] Complete Your Foursome Roster for %s', 'shotgun-golf-pro'),
             $event_title
         );
-        $headers = [
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . get_bloginfo('name') . ' <' . get_option('admin_email') . '>',
-        ];
 
-        // Build roster slots preview list
         $roster_list_html = '';
         for ($i = 1; $i <= $max_players; $i++) {
             $p = $filled_players[$i - 1] ?? null;
@@ -2477,141 +2339,107 @@ class WP_Charity_Golf_API {
             }
         }
 
-        $urgency_banner = "
-        <div style='background:#fef3c7; border:1.5px solid #fde68a; border-radius:10px; padding:16px 20px; margin:22px 0;'>
-            <div style='display:flex; align-items:center; gap:8px;'>
-                <span style='font-size:18px;'>⏰</span>
-                <div>
-                    <div style='font-size:13px; font-weight:800; color:#92400e; text-transform:uppercase; letter-spacing:0.5px;'>
-                        " . __('Roster Lock Deadline Notice', 'shotgun-golf-pro') . "
-                    </div>
-                    <div style='font-size:15px; font-weight:700; color:#78350f; margin-top:2px;'>
-                        " . sprintf(
-                            /* translators: %s: roster cut-off deadline */
-                            esc_html__('Final Cut-Off: %s', 'shotgun-golf-pro'),
-                            esc_html($deadline['formatted'])
-                        ) . "
-                    </div>
-                </div>
-            </div>
-            <p style='margin:8px 0 0; font-size:12px; color:#92400e; line-height:1.4;'>
-                " . sprintf(
-                    /* translators: %d: hours remaining until freeze */
-                    esc_html__('Rosters will freeze %d hours before tournament morning to finalize custom apparel orders, printed cart tags, and luncheon catering.', 'shotgun-golf-pro'),
-                    (int) ($deadline['hours_remaining'] > 0 ? $deadline['hours_remaining'] : 72)
-                ) . "
-            </p>
-        </div>";
+        $deadline_warning = "
+        <div style='font-size:13px; font-weight:800; color:#92400e; text-transform:uppercase; letter-spacing:0.5px;'>⏰ " . __('Roster Lock Deadline Notice', 'shotgun-golf-pro') . "</div>
+        <div style='font-size:15px; font-weight:700; color:#78350f; margin:4px 0 6px;'>" . sprintf(
+            /* translators: %s: roster cut-off deadline */
+            esc_html__('Final Cut-Off: %s', 'shotgun-golf-pro'),
+            esc_html($deadline['formatted'])
+        ) . "</div>
+        <div style='font-size:12px; color:#92400e; line-height:1.4;'>" . sprintf(
+            /* translators: %d: hours remaining until freeze */
+            esc_html__('Rosters will freeze %d hours before tournament morning to finalize custom apparel orders, printed cart tags, and luncheon catering.', 'shotgun-golf-pro'),
+            (int) ($deadline['hours_remaining'] > 0 ? $deadline['hours_remaining'] : 72)
+        ) . "</div>";
+        $urgency_banner = WP_Charity_Golf_Email::callout($deadline_warning, 'warning');
 
-        $body = "
-        <!DOCTYPE html>
-        <html>
-        <head><meta charset='utf-8'></head>
-        <body style='margin:0; padding:24px 12px; background:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;'>
-            <table width='100%' border='0' cellspacing='0' cellpadding='0'>
+        $btn = WP_Charity_Golf_Email::button(
+            __('Update Foursome Roster Online →', 'shotgun-golf-pro'),
+            $magic_link,
+            [
+                'color'        => $primary,
+                'border_color' => $accent,
+                'text_color'   => '#ffffff',
+                'align'        => 'center',
+            ]
+        );
+
+        $badge_label = sprintf(
+            /* translators: %d: incomplete slots */
+            __('%d Slot(s) Incomplete', 'shotgun-golf-pro'),
+            $missing_count
+        );
+        $status_badge = WP_Charity_Golf_Email::badge($badge_label, 'warning');
+
+        $content_html = "
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
                 <tr>
-                    <td align='center'>
-                        <table width='100%' style='max-width:620px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(0,0,0,0.06);'>
-                            
-                            <!-- Header -->
-                            <tr>
-                                <td style='background:{$primary}; padding:28px 24px; text-align:center; border-bottom:4px solid {$accent};'>
-                                    <div style='color:{$accent}; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                        " . esc_html(get_bloginfo('name')) . "
-                                    </div>
-                                    <h1 style='color:#ffffff; margin:0 0 6px; font-size:22px; font-weight:800;'>
-                                        " . esc_html($event_title) . "
-                                    </h1>
-                                    <div style='color:#e2e8f0; font-size:13px;'>
-                                        " . esc_html($date_str . ($course ? ' &bull; ' . $course : '')) . "
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Content -->
-                            <tr>
-                                <td style='padding:28px;'>
-                                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
-                                        <div style='font-size:12px; color:#64748b; font-weight:700; text-transform:uppercase;'>Registration #{$reg_id} &bull; " . esc_html($package['name'] ?? 'Foursome') . "</div>
-                                        <span style='background:#fef3c7; color:#92400e; font-weight:700; padding:3px 10px; border-radius:12px; font-size:11px; text-transform:uppercase; border:1px solid #fde68a;'>{$missing_count} Open Spot" . ($missing_count > 1 ? 's' : '') . "</span>
-                                    </div>
-
-                                    <h2 style='font-size:18px; color:#0f172a; margin:0 0 14px; font-weight:700;'>
-                                        " . sprintf(
-                                            /* translators: %s: team captain name */
-                                            esc_html__('Hi %s, your team roster is still missing player details!', 'shotgun-golf-pro'),
-                                            esc_html($purchaser_name)
-                                        ) . "
-                                    </h2>
-                                    <p style='font-size:14px; color:#334155; line-height:1.5; margin:0 0 16px;'>
-                                        " . sprintf(
-                                            /* translators: 1: team name, 2: filled player slots count, 3: total player slots */
-                                            esc_html__('Thank you for registering <strong>%1$s</strong> for the upcoming tournament! We are getting ready for tee-off and currently show <strong>%2$d of %3$d player slots</strong> assigned on your team roster.', 'shotgun-golf-pro'),
-                                            esc_html($team_name),
-                                            (int) $filled_count,
-                                            (int) $max_players
-                                        ) . "
-                                    </p>
-
-                                    {$urgency_banner}
-
-                                    <!-- Current Roster Breakdown -->
-                                    <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; margin:20px 0;'>
-                                        <div style='font-size:12px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;'>
-                                            " . __('Current Team Roster Status:', 'shotgun-golf-pro') . "
-                                        </div>
-                                        <ul style='margin:0; padding-left:18px; list-style:none;'>
-                                            {$roster_list_html}
-                                        </ul>
-                                    </div>
-
-                                    <!-- Why Timely Submission Matters -->
-                                    <div style='background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:14px 18px; margin:20px 0;'>
-                                        <h4 style='margin:0 0 6px; color:#166534; font-size:13px; font-weight:700;'>
-                                            " . __('Why We Need Player Details Now:', 'shotgun-golf-pro') . "
-                                        </h4>
-                                        <p style='margin:0; font-size:12px; color:#374151; line-height:1.5;'>
-                                            " . __('Our volunteer committee is currently packing tournament gift bags (to ensure correct polo shirt sizes), printing custom golf cart scorecards, and submitting final dietary numbers to the banquet caterer.', 'shotgun-golf-pro') . "
-                                        </p>
-                                    </div>
-
-                                    <!-- 1-Click Magic Link Button -->
-                                    <div style='text-align:center; margin:28px 0 16px;'>
-                                        <a href='{$magic_link}' style='display:inline-block; background:{$primary}; color:#ffffff; font-size:15px; font-weight:700; text-decoration:none; padding:14px 32px; border-radius:8px; border:2px solid {$accent}; box-shadow:0 4px 12px rgba(0,0,0,0.12);'>
-                                            " . __('Complete Your Team Roster Now &rarr;', 'shotgun-golf-pro') . "
-                                        </a>
-                                        <p style='margin:10px 0 0; font-size:12px; color:#64748b;'>
-                                            " . __('No password required! Click the secure link above to edit player names, polo sizes, and handicaps anytime.', 'shotgun-golf-pro') . "
-                                        </p>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Footer -->
-                            <tr>
-                                <td style='background:#f8fafc; padding:18px 24px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;'>
-                                    <p style='margin:0 0 4px;'><strong>" . esc_html(get_bloginfo('name')) . "</strong></p>
-                                    <p style='margin:0;'>" . __('Tournament automated communication dispatched by Shotgun Pro for WordPress.', 'shotgun-golf-pro') . "</p>
-                                </td>
-                            </tr>
-                        </table>
+                    <td align='left' valign='middle'>
+                        <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __('Captain Roster Coordination', 'shotgun-golf-pro') . "</div>
+                        <div style='font-size:18px; font-weight:800; color:#0f172a;'>" . esc_html($team_name) . "</div>
                     </td>
+                    <td align='right' valign='middle'>{$status_badge}</td>
                 </tr>
             </table>
-        </body>
-        </html>";
 
-        $sent = wp_mail($purchaser_email, $subject, $body, $headers);
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 14px;'>Dear <strong>" . esc_html($purchaser_name) . "</strong>,</p>
+            <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 18px;'>
+                " . sprintf(
+                    /* translators: 1: event title, 2: missing count */
+                    esc_html__('Tournament morning for the %1$s is quickly approaching! Your foursome registration currently has %2$d open player spot(s) that need finalized names and polo shirt sizes:', 'shotgun-golf-pro'),
+                    '<strong>' . esc_html($event_title) . '</strong>',
+                    $missing_count
+                ) . "
+            </p>
+
+            {$urgency_banner}
+
+            <div style='background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:18px; margin:20px 0;'>
+                <h4 style='margin:0 0 10px; font-size:13px; color:{$primary}; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>
+                    " . sprintf(
+                        /* translators: 1: team name, 2: filled count, 3: max players */
+                        esc_html__('%1$s Roster Status (%2$d of %3$d Complete)', 'shotgun-golf-pro'),
+                        esc_html($team_name),
+                        $filled_count,
+                        $max_players
+                    ) . "
+                </h4>
+                <ul style='margin:0; padding-left:20px; font-size:14px; color:#334155; line-height:1.8;'>
+                    {$roster_list_html}
+                </ul>
+            </div>
+
+            {$btn}
+
+            <p style='margin:12px 0 0; font-size:12px; color:#6b7280; text-align:center;'>
+                " . __('No password needed. Simply click the button above to access your private Captain Portal.', 'shotgun-golf-pro') . "
+            </p>";
+
+        $preheader = sprintf(
+            /* translators: 1: event title, 2: missing count */
+            __('Action required for %1$s — %2$d open golfer spot(s) need player names and apparel sizes', 'shotgun-golf-pro'),
+            $event_title,
+            $missing_count
+        );
+
+        $body = WP_Charity_Golf_Email::render([
+            'event_id'      => $event_id,
+            'preheader'     => $preheader,
+            'title'         => $event_title,
+            'content_html'  => $content_html,
+            'primary_color' => $primary,
+            'accent_color'  => $accent,
+        ]);
+
+        $sent = WP_Charity_Golf_Email::send($purchaser_email, $subject, $body);
+
         if ($sent) {
             update_post_meta($reg_id, '_golf_last_roster_reminder_sent', current_time('mysql'));
         }
+
         return (bool) $sent;
     }
 
-    /**
-     * Dispatch an individual Golfer Welcome & Mobile FastPass QR email.
-     * If $player_idx is -1, sends to all players on the roster who have emails on file.
-     */
     public static function send_golfer_fastpass_email(int $reg_id, int $player_idx = -1): array {
         $reg = get_post($reg_id);
         if (!$reg || $reg->post_type !== 'golf_registration') {
@@ -2620,10 +2448,6 @@ class WP_Charity_Golf_API {
 
         $event_id    = (int) get_post_meta($reg_id, '_golf_event_id', true) ?: WP_Charity_Golf_CPT::get_active_event_id();
         $event_title = get_the_title($event_id) ?: __('Charity Golf Tournament', 'shotgun-golf-pro');
-        $event_date  = get_post_meta($event_id, '_golf_event_date', true);
-        $date_str    = $event_date ? gmdate('l, F j, Y', strtotime($event_date)) : '';
-        $course      = get_post_meta($event_id, '_golf_course_name', true);
-        $address     = get_post_meta($event_id, '_golf_course_address', true);
         $colors      = WP_Charity_Golf_CPT::get_event_colors($event_id);
         $primary     = esc_attr($colors['primary'] ?? '#123e25');
         $accent      = esc_attr($colors['accent'] ?? '#c99738');
@@ -2640,7 +2464,6 @@ class WP_Charity_Golf_API {
         $team_name      = !empty($roster_data['team_name']) ? $roster_data['team_name'] : ($company ?: ($purchaser_name . ' Team'));
         $players        = $roster_data['players'] ?? [];
 
-        // If roster is empty, fallback to purchaser
         if (empty($players)) {
             $players = [[
                 'name'    => $purchaser_name,
@@ -2653,6 +2476,10 @@ class WP_Charity_Golf_API {
         $sent_count = 0;
         $failed_count = 0;
 
+        $calendar_html = class_exists('WP_Charity_Golf_Calendar')
+            ? WP_Charity_Golf_Calendar::render_email_calendar_block($event_id, $reg_id, $primary, $accent)
+            : '';
+
         foreach ($players as $idx => $player) {
             if ($player_idx >= 0 && $idx !== $player_idx) {
                 continue;
@@ -2660,7 +2487,6 @@ class WP_Charity_Golf_API {
 
             $p_email = sanitize_email($player['email'] ?? '');
             if (empty($p_email) || !is_email($p_email)) {
-                // If player has no email and is player 0, fallback to purchaser email
                 if ($idx === 0) {
                     $p_email = sanitize_email(get_post_meta($reg_id, '_golf_purchaser_email', true));
                 }
@@ -2680,157 +2506,94 @@ class WP_Charity_Golf_API {
                 esc_html__('Your Mobile FastPass Ticket & Schedule: %s', 'shotgun-golf-pro'),
                 $event_title
             );
-            $headers = [
-                'Content-Type: text/html; charset=UTF-8',
-                'From: ' . get_bloginfo('name') . ' <' . get_option('admin_email') . '>',
-            ];
 
-            $body = "
-            <!DOCTYPE html>
-            <html>
-            <head><meta charset='utf-8'></head>
-            <body style='margin:0; padding:24px 12px; background:#f4f6f8; font-family:-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif;'>
-                <table width='100%' border='0' cellspacing='0' cellpadding='0'>
+            $hole_box = "
+            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0'>
+                <tr>
+                    <td align='center' style='padding:12px;'>
+                        <div style='font-size:11px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;'>" . __('Confirmed Starting Hole Assignment', 'shotgun-golf-pro') . "</div>
+                        <div style='font-size:36px; font-weight:900; color:#123e25; line-height:1;'>" . esc_html($starting_hole) . "</div>
+                        <div style='font-size:12px; color:#166534; font-weight:600; margin-top:4px;'>Shotgun Tournament Start</div>
+                    </td>
+                </tr>
+            </table>";
+            $hole_card_html = WP_Charity_Golf_Email::callout($hole_box, 'success');
+
+            $status_badge = WP_Charity_Golf_Email::badge(__('Ready For Check-In', 'shotgun-golf-pro'), 'success');
+
+            $content_html = "
+                <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
                     <tr>
-                        <td align='center'>
-                            <table width='100%' style='max-width:620px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 16px rgba(0,0,0,0.06);'>
-                                
-                                <!-- Header -->
-                                <tr>
-                                    <td style='background:{$primary}; padding:28px 24px; text-align:center; border-bottom:4px solid {$accent};'>
-                                        <div style='color:{$accent}; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;'>
-                                            " . esc_html(get_bloginfo('name')) . "
-                                        </div>
-                                        <h1 style='color:#ffffff; margin:0 0 6px; font-size:22px; font-weight:800;'>
-                                            " . esc_html($event_title) . "
-                                        </h1>
-                                        <div style='color:#e2e8f0; font-size:13px;'>
-                                            " . esc_html($date_str . ($course ? ' &bull; ' . $course : '')) . "
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <!-- Body -->
-                                <tr>
-                                    <td style='padding:28px;'>
-                                        <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:12px;'>
-                                            <div style='font-size:12px; color:#64748b; font-weight:700; text-transform:uppercase;'>" . esc_html($team_name) . " &bull; Player " . ($idx + 1) . "</div>
-                                            <span style='background:#dcfce7; color:#166534; font-weight:700; padding:3px 10px; border-radius:12px; font-size:11px; text-transform:uppercase; border:1px solid #86efac;'>Confirmed Golfer</span>
-                                        </div>
-
-                                        <h2 style='font-size:18px; color:#0f172a; margin:0 0 12px; font-weight:700;'>
-                                            " . sprintf(
-                                                /* translators: %s: player name */
-                                                esc_html__('Welcome, %s!', 'shotgun-golf-pro'),
-                                                $p_name
-                                            ) . "
-                                        </h2>
-                                        <p style='font-size:14px; color:#334155; line-height:1.5; margin:0 0 20px;'>
-                                            " . sprintf(
-                                                /* translators: 1: tournament event title, 2: team or company name */
-                                                esc_html__('You are confirmed to play in the <strong>%1$s</strong> as part of <strong>%2$s</strong>. Here is your official tournament day Mobile FastPass and event itinerary.', 'shotgun-golf-pro'),
-                                                esc_html($event_title),
-                                                esc_html($team_name)
-                                            ) . "
-                                        </p>
-
-                                        <!-- FastPass QR Ticket Box -->
-                                        <div style='background:#0f172a; border-radius:12px; padding:24px 20px; margin:22px 0; text-align:center; color:#ffffff; box-shadow:0 6px 20px rgba(15,23,42,0.15);'>
-                                            <div style='color:{$accent}; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;'>
-                                                " . __('Official Mobile FastPass QR Pass', 'shotgun-golf-pro') . "
-                                            </div>
-                                            <div style='display:inline-block; background:#ffffff; padding:12px; border-radius:10px; margin-bottom:14px; box-shadow:0 2px 8px rgba(0,0,0,0.1);'>
-                                                <img src='{$qr_image_url}' alt='FastPass QR Code' width='180' height='180' style='display:block; border:0;'>
-                                            </div>
-                                            <div style='font-size:13px; font-weight:700; color:#e2e8f0; margin-bottom:4px;'>
-                                                " . __('Present this QR Code upon arrival at check-in', 'shotgun-golf-pro') . "
-                                            </div>
-                                            <div style='font-size:11px; color:#94a3b8;'>
-                                                " . __('Volunteers will scan this code from your mobile screen for instant 3-second check-in.', 'shotgun-golf-pro') . "
-                                            </div>
-                                        </div>
-
-                                        <!-- Player Details Grid -->
-                                        <table width='100%' style='border-collapse:collapse; margin-bottom:20px; font-size:13px;'>
-                                            <tr>
-                                                <td style='padding:8px 0; color:#64748b; width:40%; border-bottom:1px solid #f1f5f9;'><strong>" . __('Starting Hole:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:8px 0; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'><span style='background:#f1f5f9; padding:3px 8px; border-radius:4px;'>Hole {$starting_hole}</span></td>
-                                            </tr>
-                                            <tr>
-                                                <td style='padding:8px 0; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Team Captain:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:8px 0; color:#0f172a; font-weight:600; border-bottom:1px solid #f1f5f9;'>" . esc_html($purchaser_name) . "</td>
-                                            </tr>
-                                            <tr>
-                                                <td style='padding:8px 0; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Polo Shirt Size:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:8px 0; color:#0f172a; border-bottom:1px solid #f1f5f9;'>{$p_shirt}</td>
-                                            </tr>
-                                            <tr>
-                                                <td style='padding:8px 0; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Dietary Preference:', 'shotgun-golf-pro') . "</strong></td>
-                                                <td style='padding:8px 0; color:#0f172a; border-bottom:1px solid #f1f5f9;'>{$p_diet}</td>
-                                            </tr>
-                                        </table>
-
-                                        <!-- Tournament Day Agenda -->
-                                        <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; margin:20px 0;'>
-                                            <div style='font-size:12px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px;'>
-                                                " . __('Tournament Morning Schedule:', 'shotgun-golf-pro') . "
-                                            </div>
-                                            <ul style='margin:0; padding-left:18px; font-size:13px; color:#334155; line-height:1.6;'>
-                                                <li><strong>7:30 AM:</strong> Registration Desk &amp; Practice Range Open</li>
-                                                <li><strong>8:00 AM:</strong> Breakfast Buffet &amp; Putting Contest Prelims</li>
-                                                <li><strong>8:45 AM:</strong> Player Briefing &amp; Cart Call</li>
-                                                <li><strong>9:00 AM:</strong> Shotgun Horn Start (18-Hole Scramble)</li>
-                                                <li><strong>1:30 PM:</strong> Awards Luncheon Banquet, Auction &amp; Raffles</li>
-                                            </ul>
-                                        </div>
-
-                                        <!-- Venue & Dress Code Rules -->
-                                        <div style='background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:16px 18px; margin:20px 0;'>
-                                            <h4 style='margin:0 0 6px; color:#166534; font-size:13px; font-weight:700;'>
-                                                " . __('Course Location &amp; Player Guidelines:', 'shotgun-golf-pro') . "
-                                            </h4>
-                                            <p style='margin:0 0 8px; font-size:12px; color:#374151;'>
-                                                <strong>" . esc_html($course) . "</strong><br>
-                                                " . esc_html($address) . "
-                                            </p>
-                                            <p style='margin:0; font-size:11px; color:#64748b; line-height:1.4;'>
-                                                <strong>Dress Code:</strong> Collared golf shirts and soft spikes required. No denim or cutoff athletic apparel. Scramble rules apply for all flights.
-                                            </p>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <!-- Footer -->
-                                <tr>
-                                    <td style='background:#f8fafc; padding:18px 24px; text-align:center; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;'>
-                                        <p style='margin:0 0 4px;'><strong>" . esc_html(get_bloginfo('name')) . "</strong></p>
-                                        <p style='margin:0;'>" . __('Tournament automated communication dispatched by Shotgun Pro for WordPress.', 'shotgun-golf-pro') . "</p>
-                                    </td>
-                                </tr>
-                            </table>
+                        <td align='left' valign='middle'>
+                            <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __('Digital Boarding Pass', 'shotgun-golf-pro') . "</div>
+                            <div style='font-size:18px; font-weight:800; color:#0f172a;'>Golfer FastPass #{$reg_id}-" . chr(65 + $idx) . "</div>
                         </td>
+                        <td align='right' valign='middle'>{$status_badge}</td>
                     </tr>
                 </table>
-            </body>
-            </html>";
 
-            $sent = wp_mail($p_email, $subject, $body, $headers);
+                <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 12px;'>Dear <strong>{$p_name}</strong>,</p>
+                <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 18px;'>
+                    " . sprintf(
+                        /* translators: %s: event title */
+                        esc_html__('We look forward to hosting you at the %s! Present this digital boarding pass at the volunteer check-in desk for express entry.', 'shotgun-golf-pro'),
+                        '<strong>' . esc_html($event_title) . '</strong>'
+                    ) . "
+                </p>
+
+                {$hole_card_html}
+
+                <!-- QR Code Pass Card -->
+                <div style='background:#ffffff; border:2px dashed {$accent}; border-radius:12px; padding:22px; margin:22px 0; text-align:center;'>
+                    <div style='font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px;'>" . __('Volunteer Kiosk Express Scan', 'shotgun-golf-pro') . "</div>
+                    <img src='{$qr_image_url}' alt='FastPass QR' width='160' height='160' style='display:inline-block; border-radius:8px; border:1px solid #cbd5e1; padding:6px; background:#ffffff;' />
+                    <div style='font-size:14px; font-weight:700; color:#0f172a; margin-top:10px;'>{$p_name} &bull; " . esc_html($team_name) . "</div>
+                    <div style='font-size:12px; color:#64748b; margin-top:2px;'>Polo Size: {$p_shirt} &bull; Dietary: {$p_diet}</div>
+                </div>
+
+                {$calendar_html}";
+
+            $preheader = sprintf(
+                /* translators: 1: event title, 2: starting hole */
+                __('Your Mobile FastPass for %1$s is ready — Starting Hole %2$s', 'shotgun-golf-pro'),
+                $event_title,
+                $starting_hole
+            );
+
+            $body = WP_Charity_Golf_Email::render([
+                'event_id'      => $event_id,
+                'preheader'     => $preheader,
+                'title'         => $event_title,
+                'content_html'  => $content_html,
+                'primary_color' => $primary,
+                'accent_color'  => $accent,
+            ]);
+
+            $attachments = [];
+            if (class_exists('WP_Charity_Golf_Calendar')) {
+                $ics_file = WP_Charity_Golf_Calendar::get_ics_file_path($event_id, $reg_id);
+                if (!empty($ics_file) && file_exists($ics_file)) {
+                    $attachments[] = $ics_file;
+                }
+            }
+
+            $sent = WP_Charity_Golf_Email::send($p_email, $subject, $body, $attachments);
             if ($sent) {
                 $sent_count++;
-                update_post_meta($reg_id, '_golf_fastpass_sent_' . $idx, current_time('mysql'));
             } else {
                 $failed_count++;
             }
         }
 
         return [
-            'success' => $sent_count > 0,
+            'success' => ($sent_count > 0),
             'sent'    => $sent_count,
             'failed'  => $failed_count,
             'message' => sprintf(
-                /* translators: %d: number of dispatched FastPass tickets */
-                esc_html__('Dispatched %d FastPass ticket(s).', 'shotgun-golf-pro'),
-                (int) $sent_count
+                /* translators: 1: sent count, 2: failed count */
+                esc_html__('FastPass dispatched: %1$d sent successfully, %2$d skipped/failed.', 'shotgun-golf-pro'),
+                $sent_count,
+                $failed_count
             ),
         ];
     }

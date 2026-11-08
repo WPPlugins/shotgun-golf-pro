@@ -63,8 +63,8 @@ $shotgun_golf_pro_js_url  = SHOTGUN_PRO_GOLF_URL . 'assets/js/leaderboard-tv.js'
     <title><?php echo esc_html($shotgun_golf_pro_leaderboard['event_title']); ?> | <?php esc_html_e('Clubhouse TV Leaderboard', 'shotgun-golf-pro'); ?></title>
 
     <?php
-    wp_enqueue_style('shotgun-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
-    wp_enqueue_style('shotgun-pro-tv-css', $shotgun_golf_pro_css_url, ['shotgun-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
+    wp_enqueue_style('shotgun-golf-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
+    wp_enqueue_style('shotgun-golf-pro-tv-css', $shotgun_golf_pro_css_url, ['shotgun-golf-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
     wp_head();
     ?>
 </head>
@@ -158,8 +158,8 @@ $shotgun_golf_pro_js_url  = SHOTGUN_PRO_GOLF_URL . 'assets/js/leaderboard-tv.js'
 </div>
 
 <?php
-wp_enqueue_script('shotgun-pro-tv-js', $shotgun_golf_pro_js_url, [], SHOTGUN_PRO_GOLF_VERSION, true);
-wp_add_inline_script('shotgun-pro-tv-js', 'window.SGP_TV_DATA = ' . wp_json_encode([
+wp_enqueue_script('shotgun-golf-pro-tv-js', $shotgun_golf_pro_js_url, [], SHOTGUN_PRO_GOLF_VERSION, true);
+wp_add_inline_script('shotgun-golf-pro-tv-js', 'window.SGP_TV_DATA = ' . wp_json_encode([
     'event_id' => (int) $shotgun_golf_pro_event_id,
     'initial_leaderboard' => $shotgun_golf_pro_leaderboard,
 ]) . ';', 'before');

@@ -312,7 +312,7 @@ class WP_Charity_Golf_Calendar {
         $description_plain = implode("\n", $desc_lines);
 
         // Unique UID per event & registration
-        $uid = sprintf('shotgun-pro-%d-%d-%s@%s', $event_id, $reg_id, substr(md5($event_title . $dt_info['dtstart_ics']), 0, 10), $host);
+        $uid = sprintf('shotgun-golf-pro-%d-%d-%s@%s', $event_id, $reg_id, substr(md5($event_title . $dt_info['dtstart_ics']), 0, 10), $host);
 
         // Escape text values per RFC 5545
         $summary_escaped  = self::escape_text($event_title);
@@ -382,7 +382,7 @@ class WP_Charity_Golf_Calendar {
      */
     public static function get_ics_file_path(int $event_id, int $reg_id = 0): string {
         $upload_dir = wp_upload_dir();
-        $cal_dir    = trailingslashit($upload_dir['basedir']) . 'shotgun-pro-calendar';
+        $cal_dir    = trailingslashit($upload_dir['basedir']) . 'shotgun-golf-pro-calendar';
 
         if (!file_exists($cal_dir)) {
             wp_mkdir_p($cal_dir);
@@ -473,43 +473,53 @@ class WP_Charity_Golf_Calendar {
         string $primary = '#123e25',
         string $accent = '#c99738'
     ): string {
-        $links = self::get_calendar_links($event_id, $reg_id);
+        $links   = self::get_calendar_links($event_id, $reg_id);
+        $primary = sanitize_hex_color($primary) ?: '#123e25';
+        $accent  = sanitize_hex_color($accent) ?: '#c99738';
 
         return "
-        <div style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:20px; margin:24px 0;'>
-            <div style='display:flex; align-items:center; gap:8px; margin-bottom:10px;'>
-                <span style='font-size:18px;'>📅</span>
-                <h4 style='margin:0; font-size:15px; color:{$primary}; font-weight:700;'>
-                    " . __('Add Tournament to Your Calendar', 'shotgun-golf-pro') . "
-                </h4>
-            </div>
-            <p style='margin:0 0 14px; font-size:13px; color:#475569; line-height:1.4;'>
-                <strong>" . esc_html($links['date_str']) . "</strong> &bull; " . esc_html($links['time_str']) . "<br>
-                <span style='color:#64748b; font-size:12px;'>" . esc_html($links['location']) . "</span>
-            </p>
-            <table cellpadding='0' cellspacing='0' border='0' style='width:100%; border-collapse:collapse;'>
-                <tr>
-                    <td style='padding:4px 4px 4px 0;' width='33%'>
-                        <a href='" . esc_url($links['google']) . "' target='_blank' style='display:block; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; text-align:center; text-decoration:none; color:#1e293b; font-size:12px; font-weight:700;'>
-                            Google Calendar
-                        </a>
-                    </td>
-                    <td style='padding:4px;' width='33%'>
-                        <a href='" . esc_url($links['apple']) . "' target='_blank' style='display:block; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; text-align:center; text-decoration:none; color:#1e293b; font-size:12px; font-weight:700;'>
-                            Apple / iCal (.ics)
-                        </a>
-                    </td>
-                    <td style='padding:4px 0 4px 4px;' width='33%'>
-                        <a href='" . esc_url($links['outlook']) . "' target='_blank' style='display:block; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:8px 10px; text-align:center; text-decoration:none; color:#1e293b; font-size:12px; font-weight:700;'>
-                            Outlook / Office 365
-                        </a>
-                    </td>
-                </tr>
-            </table>
-            <div style='margin-top:10px; font-size:11px; color:#94a3b8; text-align:center;'>
-                <em>" . __('Attached invite.ics is also enclosed with this email for 1-click calendar acceptance.', 'shotgun-golf-pro') . "</em>
-            </div>
-        </div>";
+        <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' class='no-print' style='background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; margin:24px 0;'>
+            <tr>
+                <td style='padding:20px;' class='mobile-p-16'>
+                    <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:10px;'>
+                        <tr>
+                            <td width='26' valign='middle' style='font-size:18px; line-height:1;'>📅</td>
+                            <td valign='middle' style='padding-left:8px;'>
+                                <h4 style='margin:0; font-size:14px; color:{$primary}; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;'>
+                                    " . __('Add Tournament to Your Calendar', 'shotgun-golf-pro') . "
+                                </h4>
+                            </td>
+                        </tr>
+                    </table>
+                    <p style='margin:0 0 14px; font-size:13px; color:#475569; line-height:1.4;'>
+                        <strong>" . esc_html($links['date_str']) . "</strong> &bull; " . esc_html($links['time_str']) . "<br>
+                        <span style='color:#64748b; font-size:12px;'>" . esc_html($links['location']) . "</span>
+                    </p>
+                    <table role='presentation' cellpadding='0' cellspacing='0' border='0' style='width:100%; border-collapse:collapse;'>
+                        <tr>
+                            <td class='mobile-stack mobile-stack-pad' style='padding:4px 4px 4px 0;' width='33%'>
+                                <a href='" . esc_url($links['google']) . "' target='_blank' style='display:block; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:9px 10px; text-align:center; text-decoration:none; color:#1e293b; font-size:12px; font-weight:700;'>
+                                    Google Calendar
+                                </a>
+                            </td>
+                            <td class='mobile-stack mobile-stack-pad' style='padding:4px;' width='33%'>
+                                <a href='" . esc_url($links['apple']) . "' target='_blank' style='display:block; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:9px 10px; text-align:center; text-decoration:none; color:#1e293b; font-size:12px; font-weight:700;'>
+                                    Apple / iCal (.ics)
+                                </a>
+                            </td>
+                            <td class='mobile-stack' style='padding:4px 0 4px 4px;' width='33%'>
+                                <a href='" . esc_url($links['outlook']) . "' target='_blank' style='display:block; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:9px 10px; text-align:center; text-decoration:none; color:#1e293b; font-size:12px; font-weight:700;'>
+                                    Outlook / Office 365
+                                </a>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style='margin-top:12px; font-size:11px; color:#94a3b8; text-align:center;'>
+                        <em>" . __('Attached invite.ics is also enclosed with this email for 1-click calendar acceptance.', 'shotgun-golf-pro') . "</em>
+                    </div>
+                </td>
+            </tr>
+        </table>";
     }
 
     /**

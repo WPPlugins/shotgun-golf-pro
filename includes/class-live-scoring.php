@@ -679,7 +679,7 @@ class WP_Charity_Golf_Live_Scoring {
             return new WP_REST_Response([
                 'success'     => false,
                 'code'        => 'pro_feature_locked',
-                'message'     => __('Live Hole-by-Hole Mobile Scoring is available on Shotgun Pro plans.', 'shotgun-golf-pro'),
+                'message'     => __('Live Hole-by-Hole Mobile Scoring is available on Shotgun Golf Pro plans.', 'shotgun-golf-pro'),
                 'upgrade_url' => Shotgun_Pro_Gate::get_upgrade_url(),
             ], 403);
         }

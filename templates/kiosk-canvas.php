@@ -26,8 +26,8 @@ $shotgun_golf_pro_exit_url    = remove_query_arg('standalone', get_permalink());
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?php echo esc_html($shotgun_golf_pro_event_title); ?> | <?php esc_html_e('Operations Kiosk', 'shotgun-golf-pro'); ?></title>
     <?php
-    wp_enqueue_style('shotgun-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
-    wp_enqueue_style('shotgun-pro-kiosk-canvas', SHOTGUN_PRO_GOLF_URL . 'assets/css/kiosk-canvas.css', ['shotgun-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
+    wp_enqueue_style('shotgun-golf-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
+    wp_enqueue_style('shotgun-golf-pro-kiosk-canvas', SHOTGUN_PRO_GOLF_URL . 'assets/css/kiosk-canvas.css', ['shotgun-golf-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
     wp_head();
     ?>
 </head>
@@ -92,10 +92,10 @@ $shotgun_golf_pro_exit_url    = remove_query_arg('standalone', get_permalink());
 </footer>
 
 <?php
-wp_register_script('shotgun-pro-kiosk-clock', false, [], SHOTGUN_PRO_GOLF_VERSION, true);
-wp_enqueue_script('shotgun-pro-kiosk-clock');
+wp_register_script('shotgun-golf-pro-kiosk-clock', false, [], SHOTGUN_PRO_GOLF_VERSION, true);
+wp_enqueue_script('shotgun-golf-pro-kiosk-clock');
 $shotgun_golf_pro_clock_js = "function updateKioskClock(){var el=document.getElementById('kioskLiveClock');if(!el)return;var now=new Date();el.textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});}updateKioskClock();setInterval(updateKioskClock,1000);";
-wp_add_inline_script('shotgun-pro-kiosk-clock', $shotgun_golf_pro_clock_js);
+wp_add_inline_script('shotgun-golf-pro-kiosk-clock', $shotgun_golf_pro_clock_js);
 wp_footer();
 ?>
 </body>

@@ -1,5 +1,5 @@
 /**
- * Shotgun Pro - Mobile Scorecard Interactive App
+ * Shotgun Golf Pro - Mobile Scorecard Interactive App
  *
  * Implements tactile hole stepper, instant client-side calculation,
  * localStorage offline queue with auto-reconnect, and Sun Mode.

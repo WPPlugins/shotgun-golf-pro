@@ -3,7 +3,7 @@
  * Plugin Name: Shotgun Golf Pro — Tournament Command Center & Operations Kiosk
  * Plugin URI: https://shotgungolfpro.com
  * Description: Turnkey charity golf outings, tiered sponsorships with bundled foursomes, individual & team registration, volunteer tablet check-in kiosk, pro shop manifests, and post-event scoring. From registration to the 18th hole.
- * Version: 2.4.1
+ * Version: 2.6.0
  * Author: Shotgun Golf Pro
  * Text Domain: shotgun-golf-pro
  * License: GPLv2 or later
@@ -43,6 +43,8 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
                     'has_addons'          => false,
                     'has_paid_plans'      => true,
                     'is_org_compliant'    => true,
+                    // Automatically removed in the free version. If you're not using the
+                    // auto-generated free version, delete this line before uploading to wp.org.
                     'trial'               => array(
                         'days'               => 14,
                         'is_require_payment' => true,
@@ -67,7 +69,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
     }
 
 
-define('SHOTGUN_PRO_VERSION', '2.4.1');
+define('SHOTGUN_PRO_VERSION', '2.6.0');
 define('SHOTGUN_PRO_GOLF_VERSION', SHOTGUN_PRO_VERSION);
 define('SHOTGUN_PRO_GOLF_FILE', __FILE__);
 define('SHOTGUN_PRO_GOLF_PATH', plugin_dir_path(__FILE__));
@@ -90,6 +92,8 @@ require_once SHOTGUN_PRO_GOLF_PATH . 'includes/class-foursome-portal.php';
 require_once SHOTGUN_PRO_GOLF_PATH . 'includes/class-abilities.php';
 require_once SHOTGUN_PRO_GOLF_PATH . 'includes/class-live-scoring.php';
 require_once SHOTGUN_PRO_GOLF_PATH . 'includes/class-calendar.php';
+require_once SHOTGUN_PRO_GOLF_PATH . 'includes/class-email.php';
+require_once SHOTGUN_PRO_GOLF_PATH . 'includes/class-pdf-receipt.php';
 
 /**
  * Main Plugin Class
@@ -137,9 +141,16 @@ final class WP_Charity_Golf {
         WP_Charity_Golf_Abilities::init();
         WP_Charity_Golf_Live_Scoring::init();
         WP_Charity_Golf_Calendar::init();
+        WP_Charity_Golf_PDF_Receipt::init();
     }
 
     public function enqueue_frontend_assets(): void {
+        wp_register_style(
+            'shotgun-golf-pro-fonts',
+            SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css',
+            [],
+            SHOTGUN_PRO_GOLF_VERSION
+        );
         wp_register_style(
             'shotgun-pro-fonts',
             SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css',
@@ -148,7 +159,7 @@ final class WP_Charity_Golf {
         );
 
         wp_register_style(
-            'shotgun-pro-golf-frontend',
+            'shotgun-golf-pro-frontend',
             SHOTGUN_PRO_GOLF_URL . 'assets/css/frontend.css',
             ['shotgun-pro-fonts'],
             SHOTGUN_PRO_GOLF_VERSION
@@ -193,7 +204,7 @@ final class WP_Charity_Golf {
         }
 
         wp_register_script(
-            'shotgun-pro-golf-frontend',
+            'shotgun-golf-pro-frontend',
             SHOTGUN_PRO_GOLF_URL . 'assets/js/frontend.js',
             $frontend_deps,
             SHOTGUN_PRO_GOLF_VERSION,
@@ -241,9 +252,9 @@ final class WP_Charity_Golf {
             'dietary'                   => $dietary_config,
         ];
 
-        wp_localize_script('shotgun-pro-golf-frontend', 'shotgun_pro_data', $localize_data);
+        wp_localize_script('shotgun-golf-pro-frontend', 'shotgun_pro_data', $localize_data);
 
-        // Alias handle for Shotgun Pro
+        // Alias handle for Shotgun Golf Pro
         wp_register_style('shotgun-pro-frontend', SHOTGUN_PRO_GOLF_URL . 'assets/css/frontend.css', ['shotgun-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
         wp_register_script('shotgun-pro-frontend', SHOTGUN_PRO_GOLF_URL . 'assets/js/frontend.js', $frontend_deps, SHOTGUN_PRO_GOLF_VERSION, true);
         wp_localize_script('shotgun-pro-frontend', 'shotgun_pro_data', $localize_data);
@@ -261,12 +272,18 @@ final class WP_Charity_Golf {
             --sg-gold: {$accent_hex} !important;
         }
         ";
-        wp_add_inline_style('shotgun-pro-golf-frontend', $dynamic_palette_css);
+        wp_add_inline_style('shotgun-golf-pro-frontend', $dynamic_palette_css);
         wp_add_inline_style('shotgun-pro-frontend', $dynamic_palette_css);
     }
 
     public function enqueue_admin_assets(string $hook): void {
         if (strpos($hook, 'shotgun-pro') !== false || strpos($hook, 'shotgun-golf-pro') !== false || strpos($hook, 'golf') !== false) {
+            wp_enqueue_style(
+                'shotgun-golf-pro-fonts',
+                SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css',
+                [],
+                SHOTGUN_PRO_GOLF_VERSION
+            );
             wp_enqueue_style(
                 'shotgun-pro-fonts',
                 SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css',
@@ -280,7 +297,7 @@ final class WP_Charity_Golf {
                 SHOTGUN_PRO_GOLF_VERSION
             );
             wp_enqueue_style(
-                'shotgun-pro-golf-admin',
+                'shotgun-golf-pro-admin',
                 SHOTGUN_PRO_GOLF_URL . 'assets/css/admin.css',
                 ['shotgun-pro-fonts'],
                 SHOTGUN_PRO_GOLF_VERSION
@@ -293,7 +310,7 @@ final class WP_Charity_Golf {
                 true
             );
             wp_enqueue_script(
-                'shotgun-pro-golf-admin',
+                'shotgun-golf-pro-admin',
                 SHOTGUN_PRO_GOLF_URL . 'assets/js/admin.js',
                 ['jquery'],
                 SHOTGUN_PRO_GOLF_VERSION,
@@ -304,7 +321,7 @@ final class WP_Charity_Golf {
                 'nonce'    => wp_create_nonce('wp_golf_admin_nonce'),
             ];
             wp_localize_script('shotgun-pro-admin', 'shotgun_pro_admin', $admin_data);
-            wp_localize_script('shotgun-pro-golf-admin', 'shotgun_pro_admin', $admin_data);
+            wp_localize_script('shotgun-golf-pro-admin', 'shotgun_pro_admin', $admin_data);
         }
     }
 

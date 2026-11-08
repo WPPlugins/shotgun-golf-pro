@@ -23,8 +23,8 @@ class WP_Charity_Golf_Cloner {
         if (!class_exists('Shotgun_Pro_Gate') || !Shotgun_Pro_Gate::can_use_cloner()) {
             wp_die(
                 wp_kses_post(Shotgun_Pro_Gate::render_upgrade_card(
-                    __('Multi-Year Event Cloner Requires Shotgun Pro', 'shotgun-golf-pro'),
-                    __('Instantly clone tournament packages, sponsor tiers, course information, and schedules into next season with 1-click in Shotgun Pro.', 'shotgun-golf-pro'),
+                    __('Multi-Year Event Cloner Requires Shotgun Golf Pro', 'shotgun-golf-pro'),
+                    __('Instantly clone tournament packages, sponsor tiers, course information, and schedules into next season with 1-click in Shotgun Golf Pro.', 'shotgun-golf-pro'),
                     __('PRO FEATURE', 'shotgun-golf-pro')
                 )),
                 esc_html__('Pro License Required', 'shotgun-golf-pro'),
@@ -36,13 +36,13 @@ class WP_Charity_Golf_Cloner {
         $new_year  = absint(wp_unslash($_POST['new_year'] ?? ((int) gmdate('Y') + 1)));
 
         if (!$source_id) {
-            wp_safe_redirect(admin_url('admin.php?page=shotgun-pro&error=no_source'));
+            wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro&error=no_source'));
             exit;
         }
 
         $source = get_post($source_id);
         if (!$source) {
-            wp_safe_redirect(admin_url('admin.php?page=shotgun-pro&error=not_found'));
+            wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro&error=not_found'));
             exit;
         }
 
@@ -63,7 +63,7 @@ class WP_Charity_Golf_Cloner {
         ]);
 
         if (is_wp_error($new_post_id) || !$new_post_id) {
-            wp_safe_redirect(admin_url('admin.php?page=shotgun-pro&error=insert_failed'));
+            wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro&error=insert_failed'));
             exit;
         }
 

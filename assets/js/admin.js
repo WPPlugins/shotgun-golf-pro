@@ -1,5 +1,5 @@
 /**
- * Shotgun Pro - Admin Operational Scripts
+ * Shotgun Golf Pro - Admin Operational Scripts
  * "From registration to the 18th hole."
  */
 

@@ -4,7 +4,7 @@
  *
  * Exposes core tournament operations as declarative abilities under the
  * WordPress 7.0 Abilities API and provides REST discovery at
- * /wp-json/shotgun-pro/v1/abilities for AI Connectors, MCP adapters,
+ * /wp-json/shotgun-golf-pro/v1/abilities for AI Connectors, MCP adapters,
  * and autonomous assistants.
  *
  * @package Shotgun_Pro
@@ -46,7 +46,7 @@ class WP_Charity_Golf_Abilities {
         }
 
         // Ability 1: Get Tournament Stats
-        wp_register_ability('shotgun-pro/get-tournament-stats', [
+        wp_register_ability('shotgun-golf-pro/get-tournament-stats', [
             'label'               => __('Get Tournament Stats', 'shotgun-golf-pro'),
             'description'         => __('Returns real-time capacity, revenue, player quota, and check-in counts for a tournament.', 'shotgun-golf-pro'),
             'category'            => 'golf-tournament',
@@ -79,7 +79,7 @@ class WP_Charity_Golf_Abilities {
         ]);
 
         // Ability 2: Check-In Golfer or Team
-        wp_register_ability('shotgun-pro/checkin-golfer', [
+        wp_register_ability('shotgun-golf-pro/checkin-golfer', [
             'label'               => __('Check-In Golfer / Team', 'shotgun-golf-pro'),
             'description'         => __('Marks a registered foursome or golfer as checked in for tournament morning operations.', 'shotgun-golf-pro'),
             'category'            => 'golf-tournament',
@@ -113,7 +113,7 @@ class WP_Charity_Golf_Abilities {
         ]);
 
         // Ability 3: Get Tournament Roster
-        wp_register_ability('shotgun-pro/get-roster', [
+        wp_register_ability('shotgun-golf-pro/get-roster', [
             'label'               => __('Get Tournament Roster', 'shotgun-golf-pro'),
             'description'         => __('Fetches team rosters, player handicaps, and starting hole assignments for a tournament outing.', 'shotgun-golf-pro'),
             'category'            => 'golf-tournament',
@@ -141,6 +141,49 @@ class WP_Charity_Golf_Abilities {
                 ],
             ],
             'execute_callback'    => [__CLASS__, 'execute_get_roster'],
+            'permission_callback' => [__CLASS__, 'check_manage_permissions'],
+        ]);
+
+        // Ability 4: Seed Demo Outing
+        wp_register_ability('shotgun-golf-pro/seed-demo', [
+            'label'               => __('Seed Demo Outing', 'shotgun-golf-pro'),
+            'description'         => __('Populates an authentic 144-player charity golf outing with tiered packages, sponsors, and rosters.', 'shotgun-golf-pro'),
+            'category'            => 'golf-tournament',
+            'input_schema'        => [
+                'type'       => 'object',
+                'properties' => [],
+            ],
+            'output_schema'       => [
+                'type'       => 'object',
+                'properties' => [
+                    'success'  => ['type' => 'boolean'],
+                    'event_id' => ['type' => 'integer'],
+                    'teams'    => ['type' => 'integer'],
+                    'players'  => ['type' => 'integer'],
+                    'revenue'  => ['type' => 'number'],
+                ],
+            ],
+            'execute_callback'    => [__CLASS__, 'execute_seed_demo'],
+            'permission_callback' => [__CLASS__, 'check_manage_permissions'],
+        ]);
+
+        // Ability 5: Reset Demo Outing
+        wp_register_ability('shotgun-golf-pro/reset-demo', [
+            'label'               => __('Reset Demo Outing', 'shotgun-golf-pro'),
+            'description'         => __('Resets tournament registrations, sponsors, and scores back to the Seed v1 baseline.', 'shotgun-golf-pro'),
+            'category'            => 'golf-tournament',
+            'input_schema'        => [
+                'type'       => 'object',
+                'properties' => [],
+            ],
+            'output_schema'       => [
+                'type'       => 'object',
+                'properties' => [
+                    'success'  => ['type' => 'boolean'],
+                    'event_id' => ['type' => 'integer'],
+                ],
+            ],
+            'execute_callback'    => [__CLASS__, 'execute_reset_demo'],
             'permission_callback' => [__CLASS__, 'check_manage_permissions'],
         ]);
     }
@@ -298,6 +341,51 @@ class WP_Charity_Golf_Abilities {
     }
 
     /**
+     * Ability Execution: Seed Demo Outing
+     */
+    public static function execute_seed_demo(array $input = []): array {
+        if (!class_exists('WP_Charity_Golf_Seeder')) {
+            return ['success' => false, 'message' => __('Seeder engine not loaded.', 'shotgun-golf-pro')];
+        }
+        $results = WP_Charity_Golf_Seeder::seed_presenter_demo();
+        return array_merge(['success' => true], $results);
+    }
+
+    /**
+     * Ability Execution: Reset Demo Outing
+     */
+    public static function execute_reset_demo(array $input = []): array {
+        if (!class_exists('WP_Charity_Golf_Seeder')) {
+            return ['success' => false, 'message' => __('Seeder engine not loaded.', 'shotgun-golf-pro')];
+        }
+        $results = WP_Charity_Golf_Seeder::reset_presenter_demo();
+        return array_merge(['success' => true], $results);
+    }
+
+    /**
+     * Ability Execution: Get Plugin Settings
+     */
+    public static function execute_get_settings(array $input = []): array {
+        $settings = get_option('shotgun_pro_golf_settings', []);
+        return ['success' => true, 'settings' => $settings];
+    }
+
+    /**
+     * Ability Execution: Update Plugin Settings
+     */
+    public static function execute_update_settings(array $input = []): array {
+        $existing = get_option('shotgun_pro_golf_settings', []);
+        $merged   = array_merge($existing, $input['settings'] ?? $input);
+        if (class_exists('WP_Charity_Golf_Admin')) {
+            $sanitized = WP_Charity_Golf_Admin::sanitize_settings($merged);
+            update_option('shotgun_pro_golf_settings', $sanitized);
+            return ['success' => true, 'settings' => $sanitized];
+        }
+        update_option('shotgun_pro_golf_settings', $merged);
+        return ['success' => true, 'settings' => $merged];
+    }
+
+    /**
      * Permission: Read Tournament Stats (Financial revenue data requires management role)
      */
     public static function check_read_permissions(): bool {
@@ -315,13 +403,13 @@ class WP_Charity_Golf_Abilities {
      * Register Universal REST Routes for Ability Manifest & Execution
      */
     public static function register_rest_routes(): void {
-        register_rest_route('shotgun-pro/v1', '/abilities', [
+        register_rest_route('shotgun-golf-pro/v1', '/abilities', [
             'methods'             => 'GET',
             'callback'            => [__CLASS__, 'rest_get_manifest'],
             'permission_callback' => '__return_true',
         ]);
 
-        register_rest_route('shotgun-pro/v1', '/abilities/execute', [
+        register_rest_route('shotgun-golf-pro/v1', '/abilities/execute', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'rest_execute_ability'],
             'permission_callback' => [__CLASS__, 'rest_execute_permission'],
@@ -333,7 +421,7 @@ class WP_Charity_Golf_Abilities {
      */
     public static function rest_get_manifest(): WP_REST_Response {
         return new WP_REST_Response([
-            'namespace' => 'shotgun-pro',
+            'namespace' => 'shotgun-golf-pro',
             'version'   => SHOTGUN_PRO_GOLF_VERSION,
             'category'  => [
                 'slug'        => 'golf-tournament',
@@ -341,17 +429,33 @@ class WP_Charity_Golf_Abilities {
                 'description' => 'Autonomous capabilities for managing golf outings, capacity, rosters, and morning check-ins.',
             ],
             'abilities' => [
-                'shotgun-pro/get-tournament-stats' => [
+                'shotgun-golf-pro/get-tournament-stats' => [
                     'label'       => 'Get Tournament Stats',
                     'description' => 'Returns real-time capacity, revenue, player quota, and check-in counts for a tournament.',
                 ],
-                'shotgun-pro/checkin-golfer' => [
+                'shotgun-golf-pro/checkin-golfer' => [
                     'label'       => 'Check-In Golfer / Team',
                     'description' => 'Marks a registered foursome or golfer as checked in for tournament morning operations.',
                 ],
-                'shotgun-pro/get-roster' => [
+                'shotgun-golf-pro/get-roster' => [
                     'label'       => 'Get Tournament Roster',
                     'description' => 'Fetches team rosters, player handicaps, and starting hole assignments for a tournament outing.',
+                ],
+                'shotgun-golf-pro/seed-demo' => [
+                    'label'       => 'Seed Demo Outing',
+                    'description' => 'Populates an authentic 144-player charity golf outing with tiered packages, sponsors, and rosters.',
+                ],
+                'shotgun-golf-pro/reset-demo' => [
+                    'label'       => 'Reset Demo Outing',
+                    'description' => 'Resets tournament registrations, sponsors, and scores back to the Seed v1 baseline.',
+                ],
+                'shotgun-golf-pro/get-settings' => [
+                    'label'       => 'Get Plugin Settings',
+                    'description' => 'Retrieves Shotgun Golf Pro configuration and payment gateway status.',
+                ],
+                'shotgun-golf-pro/update-settings' => [
+                    'label'       => 'Update Plugin Settings',
+                    'description' => 'Updates Shotgun Golf Pro configuration settings.',
                 ],
             ],
         ], 200);
@@ -371,18 +475,38 @@ class WP_Charity_Golf_Abilities {
         $ability = sanitize_text_field($request->get_param('ability') ?? '');
         $input   = $request->get_param('input') ?: [];
 
-        if ($ability === 'shotgun-pro/get-tournament-stats') {
+        if ($ability === 'shotgun-golf-pro/get-tournament-stats') {
             $result = self::execute_get_tournament_stats($input);
             return new WP_REST_Response($result, 200);
         }
 
-        if ($ability === 'shotgun-pro/checkin-golfer') {
+        if ($ability === 'shotgun-golf-pro/checkin-golfer') {
             $result = self::execute_checkin_golfer($input);
             return new WP_REST_Response($result, !empty($result['success']) ? 200 : 400);
         }
 
-        if ($ability === 'shotgun-pro/get-roster') {
+        if ($ability === 'shotgun-golf-pro/get-roster') {
             $result = self::execute_get_roster($input);
+            return new WP_REST_Response($result, 200);
+        }
+
+        if ($ability === 'shotgun-golf-pro/seed-demo') {
+            $result = self::execute_seed_demo($input);
+            return new WP_REST_Response($result, 200);
+        }
+
+        if ($ability === 'shotgun-golf-pro/reset-demo') {
+            $result = self::execute_reset_demo($input);
+            return new WP_REST_Response($result, 200);
+        }
+
+        if ($ability === 'shotgun-golf-pro/get-settings') {
+            $result = self::execute_get_settings($input);
+            return new WP_REST_Response($result, 200);
+        }
+
+        if ($ability === 'shotgun-golf-pro/update-settings') {
+            $result = self::execute_update_settings($input);
             return new WP_REST_Response($result, 200);
         }
 

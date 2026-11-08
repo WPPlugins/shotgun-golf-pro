@@ -1,9 +1,9 @@
 === Shotgun Golf Pro — Tournament Command Center & Operations Kiosk ===
-Contributors: blastedcoders, dnwtn
+Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.4.1
+Stable tag: 2.6.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -62,9 +62,9 @@ This plugin integrates with third-party payment gateways to allow tournament dir
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/shotgun-pro` directory, or install directly through the WordPress plugins screen.
+1. Upload the plugin files to the `/wp-content/plugins/shotgun-golf-pro` directory, or install directly through the WordPress plugins screen.
 2. Activate the plugin through the 'Plugins' screen in WordPress.
-3. Launch the **Shotgun Pro Quick-Start Wizard** under the WordPress admin menu to configure your tournament details, pricing presets, and payment settings.
+3. Launch the **Shotgun Golf Pro Quick-Start Wizard** under the WordPress admin menu to configure your tournament details, pricing presets, and payment settings.
 4. Add the `[golf_tournament]` shortcode or the **Shotgun Golf Pro** block to any page to publish your tournament portal.
 
 == Frequently Asked Questions ==
@@ -95,6 +95,25 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 7. **Clubhouse Manifest Exports:** 1-click CSV reports for the golf pro shop, cart scorecards, and sign printer.
 
 == Changelog ==
+
+= 2.6.0 =
+* Major Feature: Native PDF 1.4 Vector Tax Receipt Engine: Zero-dependency compiler generating official IRS-compliant 501(c)(3) Quid Pro Quo tax receipts in < 2ms without third-party vendor bloat (Closes #65).
+* Automated PDF Email Attachments: Automatically generates and attaches the official PDF tax receipt to donor confirmation and check-cleared emails.
+* Self-Service Captain Portal Download: Donors and captains can download their official tax receipt PDF anytime directly from their private Captain Portal.
+* Administrative Tools: 1-click PDF download row action in Registrations table, Registration details metabox, and Email Templates preview console.
+* Standards & Compliance: Achieved 100% compliance with official WordPress Plugin Check (PCP) with 0 Errors and 0 Warnings.
+
+= 2.5.0 =
+* Major Enhancement: Institutional 501(c)(3) Quid Pro Quo Tax Receipt HTML email template engine meeting IRS § 170(f)(8) & § 6115 requirements (#64).
+* Cross-Client Compatibility: Outlook-bulletproof table architecture with MSO conditionals, VML buttons, and auto-generated plain text multipart.
+* Print & Accounting Ready: Embedded @media print rules for crisp monochrome physical printing and PDF archiving directly from email clients.
+* Brand & Logo Controls: Added Organization Logo URL setting with org-first visual hierarchy (Masters Pine & Championship Gold accents).
+* Email Template Previewer: Interactive preview console with live "Send Test to Me" test-dispatch tool under Settings -> Email Templates.
+* Bug Fix: Resolved latent post_type bug in check-cleared receipts and admin "Resend Tax Receipt" AJAX handler.
+* Modernized Calendar Integration: Updated email calendar block to bulletproof table markup.
+* Admin Menu Optimization: Reordered back-end menus to follow the natural tournament lifecycle with subtle section dividers.
+* Dashboard UI: Redesigned tournament command center header card into balanced 2-row layout.
+* Slug Standardization: Normalized canonical handles and slugs to shotgun-golf-pro.
 
 = 2.4.1 =
 * Official WordPress.org Review & Standards Compliance:
@@ -163,6 +182,12 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.6.0 =
+Major feature release adding the zero-dependency Native PDF 1.4 Tax Receipt engine with automatic email attachments and self-service downloads for 501(c)(3) tournament donations. Highly recommended for all charity tournaments.
+
+= 2.5.0 =
+Features the new institutional email template engine, IRS-compliant 501(c)(3) quid pro quo tax receipts, email preview/test tools, and critical check-cleared receipt bug fixes. Recommended for all tournaments.
 
 = 2.4.1 =
 Maintenance release resolving all official WordPress Plugin Check (PCP) and PHPCS standards warnings, hardening input sanitization, nonce verification, and conditional external asset loading.

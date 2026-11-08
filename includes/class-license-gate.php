@@ -3,7 +3,7 @@
  * License Gatekeeper & Feature Permissions Engine
  *
  * Centralizes all feature authorization checks, graceful degradation rules,
- * and commercial upgrade paths across Shotgun Pro.
+ * and commercial upgrade paths across Shotgun Golf Pro.
  *
  * @package Shotgun_Pro_Golf
  */
@@ -27,7 +27,7 @@ class Shotgun_Pro_Gate {
      * Gate: Automated Online Payment Gateways (Stripe & PayPal)
      *
      * Free Starter: Offline Check / Cash at Door RSVP only.
-     * Shotgun Pro: Instant Credit Card & PayPal processing.
+     * Shotgun Golf Pro: Instant Credit Card & PayPal processing.
      */
     public static function can_accept_online_payments(): bool {
         return self::is_premium_active();
@@ -78,7 +78,7 @@ class Shotgun_Pro_Gate {
         if ($fs && method_exists($fs, 'get_upgrade_url')) {
             return $fs->get_upgrade_url();
         }
-        return admin_url('admin.php?page=shotgun-pro');
+        return admin_url('admin.php?page=shotgun-golf-pro');
     }
 
     /**
@@ -89,7 +89,7 @@ class Shotgun_Pro_Gate {
 
         ob_start();
         ?>
-        <div class="shotgun-pro-upgrade-card" style="background: linear-gradient(135deg, #0d2818 0%, #123e25 100%); border: 1px solid rgba(201, 151, 56, 0.35); border-radius: 12px; padding: 28px; margin: 24px 0; color: #ffffff; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <div class="shotgun-golf-pro-upgrade-card" style="background: linear-gradient(135deg, #0d2818 0%, #123e25 100%); border: 1px solid rgba(201, 151, 56, 0.35); border-radius: 12px; padding: 28px; margin: 24px 0; color: #ffffff; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
             <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
                 <div style="max-width: 680px;">
                     <div style="display: inline-block; background: #c99738; color: #0d2818; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 10px; border-radius: 4px; margin-bottom: 12px;">
@@ -104,7 +104,7 @@ class Shotgun_Pro_Gate {
                 </div>
                 <div style="align-self: center;">
                     <a href="<?php echo esc_url($upgrade_url); ?>" class="button button-primary" style="background: #c99738; border-color: #b8862d; color: #0d2818; font-size: 14px; font-weight: 700; padding: 8px 22px; height: auto; border-radius: 6px; text-decoration: none; box-shadow: 0 4px 12px rgba(201, 151, 56, 0.3); transition: all 0.2s ease;">
-                        <?php esc_html_e('Upgrade to Shotgun Pro', 'shotgun-golf-pro'); ?> &rarr;
+                        <?php esc_html_e('Upgrade to Shotgun Golf Pro', 'shotgun-golf-pro'); ?> &rarr;
                     </a>
                 </div>
             </div>

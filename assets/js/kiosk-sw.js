@@ -15,7 +15,7 @@ self.addEventListener('install', (event) => {
                 './frontend.js',
             ]).catch((err) => {
                 // Non-fatal if specific asset paths fail during initial registration
-                console.warn('[Shotgun Pro SW] Pre-cache notice:', err);
+                console.warn('[Shotgun Golf Pro SW] Pre-cache notice:', err);
             });
         }).then(() => self.skipWaiting())
     );

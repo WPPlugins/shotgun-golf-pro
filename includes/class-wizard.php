@@ -1,6 +1,6 @@
 <?php
 /**
- * Quick-Start Onboarding Setup Wizard for Shotgun Pro
+ * Quick-Start Onboarding Setup Wizard for Shotgun Golf Pro
  *
  * Provides a 5-step interactive onboarding experience for tournament organizers,
  * guiding them through event details, pricing presets, Stripe configuration,
@@ -25,11 +25,11 @@ class WP_Charity_Golf_Wizard {
      */
     public static function register_wizard_page(): void {
         add_submenu_page(
-            'shotgun-pro',
-            __('Shotgun Pro Setup Wizard', 'shotgun-golf-pro'),
+            'shotgun-golf-pro',
+            __('Shotgun Golf Pro Setup Wizard', 'shotgun-golf-pro'),
             __('Quick-Start Wizard', 'shotgun-golf-pro'),
             'manage_options',
-            'shotgun-pro-wizard',
+            'shotgun-golf-pro-wizard',
             [__CLASS__, 'render_wizard_page']
         );
     }
@@ -83,7 +83,7 @@ class WP_Charity_Golf_Wizard {
                 update_post_meta($event_id, '_golf_player_cap', $cap);
                 update_post_meta($event_id, '_golf_event_status', 'upcoming');
 
-                wp_safe_redirect(admin_url('admin.php?page=shotgun-pro-wizard&step=2&event_id=' . $event_id));
+                wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=2&event_id=' . $event_id));
                 exit;
 
             case 2:
@@ -91,7 +91,7 @@ class WP_Charity_Golf_Wizard {
                 $preset = !empty($_POST['pricing_preset']) ? sanitize_text_field(wp_unslash($_POST['pricing_preset'])) : 'classic';
                 self::apply_pricing_preset($event_id, $preset);
 
-                wp_safe_redirect(admin_url('admin.php?page=shotgun-pro-wizard&step=3&event_id=' . $event_id));
+                wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=3&event_id=' . $event_id));
                 exit;
 
             case 3:
@@ -138,7 +138,7 @@ class WP_Charity_Golf_Wizard {
 
                 update_option('shotgun_pro_golf_settings', $settings);
 
-                wp_safe_redirect(admin_url('admin.php?page=shotgun-pro-wizard&step=4&event_id=' . $event_id));
+                wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=4&event_id=' . $event_id));
                 exit;
 
             case 4:
@@ -146,7 +146,7 @@ class WP_Charity_Golf_Wizard {
                 $submitted_pin = sanitize_text_field(wp_unslash($_POST['staff_pin'] ?? ''));
                 // Enforce custom PIN (must be 4-8 digits, not default 1234 or trivial 0000/1111)
                 if (empty($submitted_pin) || in_array($submitted_pin, ['1234', '0000', '1111', '12345678'], true) || strlen($submitted_pin) < 4 || !ctype_digit($submitted_pin)) {
-                    wp_safe_redirect(admin_url('admin.php?page=shotgun-pro-wizard&step=4&event_id=' . $event_id . '&error=invalid_pin'));
+                    wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=4&event_id=' . $event_id . '&error=invalid_pin'));
                     exit;
                 }
 
@@ -155,7 +155,7 @@ class WP_Charity_Golf_Wizard {
 
                 update_option('shotgun_pro_golf_settings', $settings);
 
-                wp_safe_redirect(admin_url('admin.php?page=shotgun-pro-wizard&step=5&event_id=' . $event_id));
+                wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=5&event_id=' . $event_id));
                 exit;
 
             case 5:
@@ -171,7 +171,7 @@ class WP_Charity_Golf_Wizard {
 
                 update_option('shotgun_pro_wizard_completed', 1);
 
-                wp_safe_redirect(admin_url('admin.php?page=shotgun-pro-wizard&step=complete&event_id=' . $event_id));
+                wp_safe_redirect(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=complete&event_id=' . $event_id));
                 exit;
         }
     }
@@ -287,9 +287,9 @@ class WP_Charity_Golf_Wizard {
         $step_num    = is_numeric($step) ? (int) $step : ($is_complete ? 6 : 1);
         $public_url  = WP_Charity_Golf_CPT::get_public_tournament_url($event_id);
         $kiosk_url   = WP_Charity_Golf_CPT::get_frontend_dashboard_url(true);
-        $admin_url   = admin_url('admin.php?page=shotgun-pro');
+        $admin_url   = admin_url('admin.php?page=shotgun-golf-pro');
         $pin         = WP_Charity_Golf_Admin::get_staff_pin();
-        wp_enqueue_style('shotgun-pro-wizard', SHOTGUN_PRO_GOLF_URL . 'assets/css/wizard.css', ['shotgun-pro-admin'], SHOTGUN_PRO_GOLF_VERSION);
+        wp_enqueue_style('shotgun-golf-pro-wizard', SHOTGUN_PRO_GOLF_URL . 'assets/css/wizard.css', ['shotgun-pro-admin'], SHOTGUN_PRO_GOLF_VERSION);
         ?>
         <div class="shotgun-wizard-wrap">
             <header class="shotgun-wizard-header">
@@ -301,17 +301,17 @@ class WP_Charity_Golf_Wizard {
             </header>
 
             <nav class="shotgun-stepper">
-                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=1' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '1') ? 'active' : ($step_num > 1 ? 'completed' : ''); ?>"><?php esc_html_e('1. Basics', 'shotgun-golf-pro'); ?></a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=2' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '2') ? 'active' : ($step_num > 2 ? 'completed' : ''); ?>"><?php esc_html_e('2. Pricing', 'shotgun-golf-pro'); ?></a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=3' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '3') ? 'active' : ($step_num > 3 ? 'completed' : ''); ?>"><?php esc_html_e('3. Payments', 'shotgun-golf-pro'); ?></a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=4' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '4') ? 'active' : ($step_num > 4 ? 'completed' : ''); ?>"><?php esc_html_e('4. Tablet Kiosk', 'shotgun-golf-pro'); ?></a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=5' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '5') ? 'active' : ($is_complete ? 'completed active' : ''); ?>"><?php esc_html_e('5. Launch', 'shotgun-golf-pro'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=1' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '1') ? 'active' : ($step_num > 1 ? 'completed' : ''); ?>"><?php esc_html_e('1. Basics', 'shotgun-golf-pro'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=2' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '2') ? 'active' : ($step_num > 2 ? 'completed' : ''); ?>"><?php esc_html_e('2. Pricing', 'shotgun-golf-pro'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=3' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '3') ? 'active' : ($step_num > 3 ? 'completed' : ''); ?>"><?php esc_html_e('3. Payments', 'shotgun-golf-pro'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=4' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '4') ? 'active' : ($step_num > 4 ? 'completed' : ''); ?>"><?php esc_html_e('4. Tablet Kiosk', 'shotgun-golf-pro'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=5' . ($event_id ? '&event_id=' . $event_id : ''))); ?>" class="shotgun-step-tab <?php echo ($step === '5') ? 'active' : ($is_complete ? 'completed active' : ''); ?>"><?php esc_html_e('5. Launch', 'shotgun-golf-pro'); ?></a>
             </nav>
 
             <div class="shotgun-wizard-body">
                 <?php if ($step === '1'): ?>
                     <!-- STEP 1: EVENT BASICS -->
-                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard')); ?>">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard')); ?>">
                         <?php wp_nonce_field('shotgun_pro_wizard_nonce'); ?>
                         <input type="hidden" name="shotgun_wizard_step" value="1">
                         <input type="hidden" name="event_id" value="<?php echo esc_attr($event_id); ?>">
@@ -349,14 +349,14 @@ class WP_Charity_Golf_Wizard {
                         </div>
 
                         <div class="shotgun-wizard-footer">
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro')); ?>" class="shotgun-btn shotgun-btn-secondary"><?php esc_html_e('Skip Wizard', 'shotgun-golf-pro'); ?></a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro')); ?>" class="shotgun-btn shotgun-btn-secondary"><?php esc_html_e('Skip Wizard', 'shotgun-golf-pro'); ?></a>
                             <button type="submit" class="shotgun-btn shotgun-btn-primary"><?php esc_html_e('Continue to Pricing Presets →', 'shotgun-golf-pro'); ?></button>
                         </div>
                     </form>
 
                 <?php elseif ($step === '2'): ?>
                     <!-- STEP 2: PRICING PRESETS -->
-                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard')); ?>">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard')); ?>">
                         <?php wp_nonce_field('shotgun_pro_wizard_nonce'); ?>
                         <input type="hidden" name="shotgun_wizard_step" value="2">
                         <input type="hidden" name="event_id" value="<?php echo esc_attr($event_id); ?>">
@@ -389,14 +389,14 @@ class WP_Charity_Golf_Wizard {
                         </label>
 
                         <div class="shotgun-wizard-footer">
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=1&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=1&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
                             <button type="submit" class="shotgun-btn shotgun-btn-primary"><?php esc_html_e('Continue to Payments →', 'shotgun-golf-pro'); ?></button>
                         </div>
                     </form>
 
                 <?php elseif ($step === '3'): ?>
                     <!-- STEP 3: PAYMENT GATEWAYS (STREAMLINED PRIMARY METHOD) -->
-                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard')); ?>">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard')); ?>">
                         <?php wp_nonce_field('shotgun_pro_wizard_nonce'); ?>
                         <input type="hidden" name="shotgun_wizard_step" value="3">
                         <input type="hidden" name="event_id" value="<?php echo esc_attr($event_id); ?>">
@@ -419,7 +419,7 @@ class WP_Charity_Golf_Wizard {
                             <span class="dashicons dashicons-info" style="color:#166534; font-size:20px; line-height:1.2; margin-top:2px;"></span>
                             <div style="font-size:13px; color:#166534; line-height:1.45;">
                                 <strong><?php esc_html_e('Pro Tip: Pick one primary payment method to get started quickly.', 'shotgun-golf-pro'); ?></strong><br>
-                                <?php esc_html_e('You can easily enable multiple gateways simultaneously (e.g. Credit Card, PayPal, and Pay by Check all together), configure Stripe ACH bank transfers, and connect webhooks at any time in <strong>Shotgun Pro &gt; Settings</strong>.', 'shotgun-golf-pro'); ?>
+                                <?php esc_html_e('You can easily enable multiple gateways simultaneously (e.g. Credit Card, PayPal, and Pay by Check all together), configure Stripe ACH bank transfers, and connect webhooks at any time in <strong>Shotgun Golf Pro &gt; Settings</strong>.', 'shotgun-golf-pro'); ?>
                             </div>
                         </div>
 
@@ -617,7 +617,7 @@ class WP_Charity_Golf_Wizard {
                         <!-- 4. Skip Panel -->
                         <div id="sgWizardPanel-skip" class="sg-method-panel" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:18px 20px; margin-bottom:20px; <?php echo ($current_primary !== 'skip') ? 'display:none;' : ''; ?>">
                             <p style="margin:0; font-size:13px; color:#475569;">
-                                <strong><?php esc_html_e('No payment gateway configured yet.', 'shotgun-golf-pro'); ?></strong> <?php esc_html_e('You will be able to test registrations in Sandbox Test Mode or connect your live Stripe / PayPal accounts later under <strong>Shotgun Pro &gt; Settings</strong>.', 'shotgun-golf-pro'); ?>
+                                <strong><?php esc_html_e('No payment gateway configured yet.', 'shotgun-golf-pro'); ?></strong> <?php esc_html_e('You will be able to test registrations in Sandbox Test Mode or connect your live Stripe / PayPal accounts later under <strong>Shotgun Golf Pro &gt; Settings</strong>.', 'shotgun-golf-pro'); ?>
                             </p>
                         </div>
 
@@ -653,14 +653,14 @@ class WP_Charity_Golf_Wizard {
                         </div>
 
                         <div class="shotgun-wizard-footer">
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=2&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=2&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
                             <button type="submit" class="shotgun-btn shotgun-btn-primary"><?php esc_html_e('Continue to Tablet Kiosk →', 'shotgun-golf-pro'); ?></button>
                         </div>
                     </form>
 
                 <?php elseif ($step === '4'): ?>
                     <!-- STEP 4: TABLET KIOSK & OPERATIONS -->
-                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard')); ?>">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard')); ?>">
                         <?php wp_nonce_field('shotgun_pro_wizard_nonce'); ?>
                         <input type="hidden" name="shotgun_wizard_step" value="4">
                         <input type="hidden" name="event_id" value="<?php echo esc_attr($event_id); ?>">
@@ -707,20 +707,20 @@ class WP_Charity_Golf_Wizard {
                         </div>
 
                         <div class="shotgun-wizard-footer">
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=3&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=3&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
                             <button type="submit" class="shotgun-btn shotgun-btn-primary"><?php esc_html_e('Continue to Launch & Demo Data →', 'shotgun-golf-pro'); ?></button>
                         </div>
                     </form>
 
                 <?php elseif ($step === '5'): ?>
                     <!-- STEP 5: FINAL LAUNCH & DEMO SEEDING -->
-                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard')); ?>">
+                    <form method="post" action="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard')); ?>">
                         <?php wp_nonce_field('shotgun_pro_wizard_nonce'); ?>
                         <input type="hidden" name="shotgun_wizard_step" value="5">
                         <input type="hidden" name="event_id" value="<?php echo esc_attr($event_id); ?>">
 
                         <h3 style="margin-top:0; color:#0f172a;"><?php esc_html_e('Review & Launch Tournament', 'shotgun-golf-pro'); ?></h3>
-                        <p style="color:#64748b; font-size:13px; margin-bottom:20px;"><?php esc_html_e('Shotgun Pro will now finalize your tournament pages and prepare your operations kiosk.', 'shotgun-golf-pro'); ?></p>
+                        <p style="color:#64748b; font-size:13px; margin-bottom:20px;"><?php esc_html_e('Shotgun Golf Pro will now finalize your tournament pages and prepare your operations kiosk.', 'shotgun-golf-pro'); ?></p>
 
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:18px 20px; margin-bottom:24px;">
                             <div style="font-size:14px; margin-bottom:10px; display:flex; align-items:center; gap:8px;">
@@ -754,7 +754,7 @@ class WP_Charity_Golf_Wizard {
                         </div>
 
                         <div class="shotgun-wizard-footer">
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-wizard&step=4&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-golf-pro-wizard&step=4&event_id=' . $event_id)); ?>" class="shotgun-btn shotgun-btn-secondary">← Back</a>
                             <button type="submit" class="shotgun-btn shotgun-btn-primary" style="background:#166534; font-size:15px; padding:12px 28px;">
                                 <?php esc_html_e('Complete Setup & Launch Tournament', 'shotgun-golf-pro'); ?>
                             </button>
@@ -777,7 +777,7 @@ class WP_Charity_Golf_Wizard {
                             <?php esc_html_e('You’re Ready to Tee Off!', 'shotgun-golf-pro'); ?>
                         </h2>
                         <p style="color:#64748b; font-size:15px; max-width:620px; margin:0 auto 24px; line-height:1.5;">
-                            <?php esc_html_e('Shotgun Pro has successfully provisioned your tournament public portal, configured your morning check-in tablet terminal, and armed your live operations engine.', 'shotgun-golf-pro'); ?>
+                            <?php esc_html_e('Shotgun Golf Pro has successfully provisioned your tournament public portal, configured your morning check-in tablet terminal, and armed your live operations engine.', 'shotgun-golf-pro'); ?>
                         </p>
 
                         <!-- TOURNAMENT SUMMARY CARD -->
@@ -869,7 +869,7 @@ class WP_Charity_Golf_Wizard {
                                     <a href="<?php echo esc_url($admin_url); ?>" class="shotgun-btn shotgun-btn-primary" style="width:100%; justify-content:center; box-sizing:border-box; background:#123e25; white-space:nowrap;">
                                         <span><?php esc_html_e('Go to Command Center', 'shotgun-golf-pro'); ?> &rarr;</span>
                                     </a>
-                                    <a href="<?php echo esc_url(admin_url('admin.php?page=shotgun-pro-settings')); ?>" style="display:block; text-align:center; margin-top:8px; padding:8px; font-size:11px; font-weight:700; color:#64748b; text-decoration:none;">
+                                    <a href="<?php echo esc_url(admin_url('admin.php?page=golf-settings')); ?>" style="display:block; text-align:center; margin-top:8px; padding:8px; font-size:11px; font-weight:700; color:#64748b; text-decoration:none;">
                                         <?php esc_html_e('Configure Stripe & Gateways', 'shotgun-golf-pro'); ?>
                                     </a>
                                 </div>

@@ -2,7 +2,7 @@
 /**
  * Template Loader & Universal Hierarchy Interceptor
  *
- * Ensures Shotgun Pro works seamlessly on both Vanilla WordPress themes
+ * Ensures Shotgun Golf Pro works seamlessly on both Vanilla WordPress themes
  * (Block themes & Classic themes) and visual builders (Oxygen, Bricks, Elementor).
  *
  * @package Shotgun_Pro
@@ -78,7 +78,7 @@ class WP_Charity_Golf_Templates {
      * Register standalone canvas in Page Template selector
      */
     public static function register_page_templates(array $templates): array {
-        $templates['golf-kiosk-canvas.php'] = __('Shotgun Pro Kiosk Fullscreen Canvas (App Mode)', 'shotgun-golf-pro');
+        $templates['golf-kiosk-canvas.php'] = __('Shotgun Golf Pro Kiosk Fullscreen Canvas (App Mode)', 'shotgun-golf-pro');
         return $templates;
     }
 

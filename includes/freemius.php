@@ -55,8 +55,8 @@ if (!function_exists('shotgun_pro_fs')) {
                         'is_require_payment' => true,
                     ],
                     'menu'                => [
-                        'slug'           => 'shotgun-pro',
-                        'first-path'     => 'admin.php?page=shotgun-pro',
+                        'slug'           => 'shotgun-golf-pro',
+                        'first-path'     => 'admin.php?page=shotgun-golf-pro',
                         'account'        => true,
                         'pricing'        => true,
                         'contact'        => true,
@@ -87,11 +87,11 @@ if (!function_exists('shotgun_pro_fs')) {
                     }
 
                     public function get_upgrade_url(): string {
-                        return admin_url('admin.php?page=shotgun-pro-pricing');
+                        return admin_url('admin.php?page=shotgun-golf-pro-pricing');
                     }
 
                     public function get_account_url(): string {
-                        return admin_url('admin.php?page=shotgun-pro-account');
+                        return admin_url('admin.php?page=shotgun-golf-pro-account');
                     }
 
                     public function is_registered(): bool {

@@ -1,4 +1,4 @@
-# Shotgun Pro
+# Shotgun Golf Pro
 
 <p align="center">
   <strong>"From registration to the 18th hole."</strong><br>
@@ -9,9 +9,9 @@
 
 ## ⛳ Overview
 
-**Shotgun Pro** is an enterprise-grade charity golf tournament management plugin for WordPress. It empowers non-profits, foundations, booster clubs, and fraternal organizations to eliminate the 5% to 10% platform cuts taken by third-party SaaS vendors—retaining every dollar of their fundraising with zero platform commissions.
+**Shotgun Golf Pro** is an enterprise-grade charity golf tournament management plugin for WordPress. It empowers non-profits, foundations, booster clubs, and fraternal organizations to eliminate the 5% to 10% platform cuts taken by third-party SaaS vendors—retaining every dollar of their fundraising with zero platform commissions.
 
-From public registration and Stripe payments to morning volunteer tablet check-in and 1-click pro shop cart manifests, Shotgun Pro handles every operational step of tournament day.
+From public registration and Stripe payments to morning volunteer tablet check-in and 1-click pro shop cart manifests, Shotgun Golf Pro handles every operational step of tournament day.
 
 ---
 

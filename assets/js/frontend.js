@@ -1,10 +1,10 @@
 /**
- * Shotgun Pro - Frontend Operations & Registration Engine
+ * Shotgun Golf Pro - Frontend Operations & Registration Engine
  * "From registration to the 18th hole."
  */
 
 window.shotgun_pro_data = window.shotgun_pro_data || {};
-const shotgun_pro_data = window.shotgun_pro_data;
+var shotgun_pro_data = window.shotgun_pro_data;
 
 function escapeHtml(str) {
     if (!str && str !== 0) return '';
@@ -13,7 +13,15 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
-document.addEventListener('DOMContentLoaded', function () {
+function sgpOnReady(fn) {
+    if (document.readyState !== 'loading') {
+        fn();
+    } else {
+        document.addEventListener('DOMContentLoaded', fn);
+    }
+}
+
+sgpOnReady(function () {
     initCountdown();
     initRegistrationModal();
     initWaitlistModal();
@@ -1724,7 +1732,7 @@ function initFrontendDashboard() {
     if ('serviceWorker' in navigator && (window.location.search.includes('standalone=1') || kioskContainer)) {
         const swUrl = (window.shotgun_pro_data && shotgun_pro_data.plugin_url) ? (shotgun_pro_data.plugin_url + '/assets/js/kiosk-sw.js') : '/wp-content/plugins/shotgun-golf-pro/assets/js/kiosk-sw.js';
         navigator.serviceWorker.register(swUrl).catch(e => {
-            console.warn('[Shotgun Pro] Kiosk service worker notice:', e);
+            console.warn('[Shotgun Golf Pro] Kiosk service worker notice:', e);
         });
     }
 

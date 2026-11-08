@@ -65,8 +65,8 @@ class WP_Charity_Golf_Exports {
         if (!Shotgun_Pro_Gate::can_use_advanced_manifests()) {
             wp_die(
                 wp_kses_post(Shotgun_Pro_Gate::render_upgrade_card(
-                    __('Clubhouse Manifest Exports Require Shotgun Pro', 'shotgun-golf-pro'),
-                    __('Pro Shop cart manifests, sponsor signage printing lists, and 501(c)(3) financial tax audits are exclusively available in Shotgun Pro.', 'shotgun-golf-pro'),
+                    __('Clubhouse Manifest Exports Require Shotgun Golf Pro', 'shotgun-golf-pro'),
+                    __('Pro Shop cart manifests, sponsor signage printing lists, and 501(c)(3) financial tax audits are exclusively available in Shotgun Golf Pro.', 'shotgun-golf-pro'),
                     __('PRO FEATURE', 'shotgun-golf-pro')
                 )),
                 esc_html__('Pro License Required', 'shotgun-golf-pro'),

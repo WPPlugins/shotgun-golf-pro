@@ -19,6 +19,7 @@ class WP_Charity_Golf_CPT {
 
         // Stats cache lifecycle invalidation hooks
         add_action('save_post_golf_registration', [__CLASS__, 'on_registration_save'], 20, 2);
+        add_filter('post_row_actions', [__CLASS__, 'filter_registration_row_actions'], 10, 2);
         add_action('save_post_golf_event', [__CLASS__, 'on_event_save'], 20, 2);
         add_action('delete_post', [__CLASS__, 'on_post_delete'], 10, 2);
     }
@@ -29,6 +30,8 @@ class WP_Charity_Golf_CPT {
             'labels' => [
                 'name'               => __('Tournaments', 'shotgun-golf-pro'),
                 'singular_name'      => __('Tournament', 'shotgun-golf-pro'),
+                'menu_name'          => __('Tournaments', 'shotgun-golf-pro'),
+                'all_items'          => __('All Tournaments', 'shotgun-golf-pro'),
                 'add_new_item'       => __('Add New Tournament', 'shotgun-golf-pro'),
                 'edit_item'          => __('Edit Tournament', 'shotgun-golf-pro'),
                 'new_item'           => __('New Tournament', 'shotgun-golf-pro'),
@@ -38,7 +41,7 @@ class WP_Charity_Golf_CPT {
             'public'              => true,
             'has_archive'         => true,
             'show_ui'             => true,
-            'show_in_menu'        => 'shotgun-pro',
+            'show_in_menu'        => 'shotgun-golf-pro',
             'supports'            => ['title', 'editor', 'thumbnail'],
             'rewrite'             => ['slug' => 'golf-tournament'],
             'show_in_rest'        => true,
@@ -48,15 +51,17 @@ class WP_Charity_Golf_CPT {
         // 2. Golf Registrations CPT
         register_post_type('golf_registration', [
             'labels' => [
-                'name'               => __('Registrations & Rosters', 'shotgun-golf-pro'),
+                'name'               => __('Registrations', 'shotgun-golf-pro'),
                 'singular_name'      => __('Registration', 'shotgun-golf-pro'),
+                'menu_name'          => __('Registrations', 'shotgun-golf-pro'),
+                'all_items'          => __('Registrations', 'shotgun-golf-pro'),
                 'add_new_item'       => __('Add Registration', 'shotgun-golf-pro'),
                 'edit_item'          => __('Edit Registration', 'shotgun-golf-pro'),
                 'search_items'       => __('Search Registrations', 'shotgun-golf-pro'),
             ],
             'public'              => false,
             'show_ui'             => true,
-            'show_in_menu'        => 'shotgun-pro',
+            'show_in_menu'        => 'shotgun-golf-pro',
             'supports'            => ['title'],
             'show_in_rest'        => true,
             'menu_icon'           => 'dashicons-groups',
@@ -73,7 +78,7 @@ class WP_Charity_Golf_CPT {
             ],
             'public'              => false,
             'show_ui'             => true,
-            'show_in_menu'        => 'shotgun-pro',
+            'show_in_menu'        => 'shotgun-golf-pro',
             'supports'            => ['title', 'thumbnail'],
             'show_in_rest'        => true,
             'menu_icon'           => 'dashicons-star-filled',
@@ -1416,6 +1421,28 @@ class WP_Charity_Golf_CPT {
     /**
      * Invalidate cache on registration save
      */
+    /**
+     * Add 1-Click PDF Receipt Download Row Action in WP-Admin Registrations Table
+     *
+     * @param array   $actions An array of row action links.
+     * @param WP_Post $post    The post object.
+     * @return array Modified row actions.
+     */
+    public static function filter_registration_row_actions(array $actions, WP_Post $post): array {
+        if ($post->post_type === 'golf_registration') {
+            if (class_exists('WP_Charity_Golf_PDF_Receipt')) {
+                $download_url = WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($post->ID);
+                $actions['pdf_receipt'] = sprintf(
+                    '<a href="%s" target="_blank" title="%s">%s</a>',
+                    esc_url($download_url),
+                    esc_attr__('Download IRS-compliant 501(c)(3) tax receipt PDF', 'shotgun-golf-pro'),
+                    esc_html__('PDF Receipt', 'shotgun-golf-pro')
+                );
+            }
+        }
+        return $actions;
+    }
+
     public static function on_registration_save(int $post_id, ?WP_Post $post = null): void {
         $event_id = (int) get_post_meta($post_id, '_golf_event_id', true) ?: self::get_active_event_id();
         self::invalidate_event_stats_cache($event_id);
@@ -1943,6 +1970,13 @@ class WP_Charity_Golf_CPT {
                             ✉ <?php esc_html_e('Send / Resend 501(c)(3) Receipt Email', 'shotgun-golf-pro'); ?>
                         </button>
                     </div>
+
+                    <div>
+                        <label><strong><?php esc_html_e('PDF Receipt:', 'shotgun-golf-pro'); ?></strong></label><br>
+                        <a href="<?php echo esc_url(class_exists('WP_Charity_Golf_PDF_Receipt') ? WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($post->ID) : '#'); ?>" target="_blank" class="button" style="margin-top:2px;">
+                            <span class="dashicons dashicons-pdf" style="margin-top:4px; color:#b91c1c;"></span> <?php esc_html_e('Download PDF Tax Receipt', 'shotgun-golf-pro'); ?>
+                        </a>
+                    </div>
                 </div>
 
                 <div style="margin-top:10px; font-size:12px; color:#4b5563;">
@@ -2223,6 +2257,12 @@ class WP_Charity_Golf_CPT {
 
     /**
      * 501(c)(3) Charitable Tax Substantiation Calculator
+     *
+     * Computes quid pro quo deduction amounts under IRS § 170(f)(8) & § 6115.
+     *
+     * @param float $amount_paid Total contribution amount received.
+     * @param int   $golfer_count Number of player spots covered by registration.
+     * @return array Substantiation metadata and breakdown.
      */
     public static function get_tax_substantiation(float $amount_paid, int $golfer_count): array {
         $settings     = get_option('shotgun_pro_golf_settings', []);
@@ -2232,6 +2272,23 @@ class WP_Charity_Golf_CPT {
         $total_fmv    = $golfer_count * $fmv_per_golf;
         $deductible   = max(0.00, $amount_paid - $total_fmv);
 
+        $default_disclosure = __('In accordance with Internal Revenue Code Section 170(f)(8) and Section 6115, no goods or services were provided in exchange for this contribution other than the recreational greens privileges and tournament luncheon described herein. Retain this official receipt for federal income tax purposes.', 'shotgun-golf-pro');
+        $disclosure = !empty($settings['tax_disclosure_notes']) ? $settings['tax_disclosure_notes'] : $default_disclosure;
+
+        $fmv_breakdown = [];
+        if ($golfer_count > 0 && $total_fmv > 0) {
+            $fmv_breakdown[] = [
+                'item'      => sprintf(
+                    /* translators: %d: number of golfers */
+                    __('%d × Golfer Green Fee, Golf Cart & Tournament Luncheon', 'shotgun-golf-pro'),
+                    $golfer_count
+                ),
+                'qty'       => $golfer_count,
+                'unit_fmv'  => $fmv_per_golf,
+                'total_fmv' => $total_fmv,
+            ];
+        }
+
         return [
             'org_name'          => $org_name,
             'ein'               => $ein,
@@ -2240,6 +2297,9 @@ class WP_Charity_Golf_CPT {
             'deductible_amount' => $deductible,
             'golfer_count'      => $golfer_count,
             'amount_paid'       => $amount_paid,
+            'disclosure'        => $disclosure,
+            'fmv_breakdown'     => $fmv_breakdown,
+            'is_quid_pro_quo'   => ($total_fmv > 0),
         ];
     }
 }

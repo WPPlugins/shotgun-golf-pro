@@ -172,10 +172,10 @@ class WP_Charity_Golf_Foursome_Portal {
      * Enqueue portal CSS and JS assets
      */
     public static function enqueue_portal_assets(): void {
-        wp_enqueue_style('shotgun-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
-        wp_enqueue_style('shotgun-pro-foursome-portal', SHOTGUN_PRO_GOLF_URL . 'assets/css/foursome-portal.css', ['shotgun-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
-        wp_enqueue_script('shotgun-pro-foursome-portal', SHOTGUN_PRO_GOLF_URL . 'assets/js/foursome-portal.js', [], SHOTGUN_PRO_GOLF_VERSION, true);
-        wp_localize_script('shotgun-pro-foursome-portal', 'shotgunFoursomePortal', [
+        wp_enqueue_style('shotgun-golf-pro-fonts', SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css', [], SHOTGUN_PRO_GOLF_VERSION);
+        wp_enqueue_style('shotgun-golf-pro-foursome-portal', SHOTGUN_PRO_GOLF_URL . 'assets/css/foursome-portal.css', ['shotgun-golf-pro-fonts'], SHOTGUN_PRO_GOLF_VERSION);
+        wp_enqueue_script('shotgun-golf-pro-foursome-portal', SHOTGUN_PRO_GOLF_URL . 'assets/js/foursome-portal.js', [], SHOTGUN_PRO_GOLF_VERSION, true);
+        wp_localize_script('shotgun-golf-pro-foursome-portal', 'shotgunFoursomePortal', [
             'ajax_url'      => admin_url('admin-ajax.php'),
             'success_msg'   => __('Roster updated successfully!', 'shotgun-golf-pro'),
             'error_msg'     => __('Failed to save roster.', 'shotgun-golf-pro'),
@@ -208,7 +208,7 @@ class WP_Charity_Golf_Foursome_Portal {
         <head>
             <meta charset="<?php bloginfo('charset'); ?>">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title><?php esc_html_e('Manage My Foursome & Golfer Pass | Shotgun Pro', 'shotgun-golf-pro'); ?></title>
+            <title><?php esc_html_e('Manage My Foursome & Golfer Pass | Shotgun Golf Pro', 'shotgun-golf-pro'); ?></title>
             <?php wp_head(); ?>
         </head>
         <body>
@@ -551,6 +551,14 @@ class WP_Charity_Golf_Foursome_Portal {
                 <p style="font-size: 11px; color: #78716c; margin: 6px 0 0; line-height: 1.4;">
                     <?php esc_html_e('In accordance with IRS Section 170(f)(8), no goods or services were provided in exchange for this contribution other than the recreational golf amenities and banquet meal specified above. Please retain this receipt for your personal tax records.', 'shotgun-golf-pro'); ?>
                 </p>
+                <?php if (class_exists('WP_Charity_Golf_PDF_Receipt') && !empty($reg_id)): ?>
+                <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #d6d3d1;">
+                    <a href="<?php echo esc_url(WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($reg_id, $token)); ?>" target="_blank" class="sg-btn" style="display:inline-flex; align-items:center; gap:6px; background:#123e25; color:#ffffff; font-size:12px; font-weight:700; padding:6px 14px; text-decoration:none; border-radius:4px; box-shadow:0 1px 2px rgba(0,0,0,0.06);">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span><?php esc_html_e('Download Official PDF Tax Receipt', 'shotgun-golf-pro'); ?></span>
+                    </a>
+                </div>
+                <?php endif; ?>
             </div>
         </div>
 

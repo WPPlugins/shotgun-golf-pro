@@ -24,17 +24,27 @@
     letter-spacing: -0.02em;
 }
 
+html {
+    scroll-behavior: smooth;
+}
+
 .wp-golf-header-card {
     background: #fff;
     border: 1px solid #e2e8f0;
     border-left: 4px solid var(--golf-primary);
-    padding: 24px;
+    padding: 20px 24px;
     border-radius: 8px;
     margin: 20px 0 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+/* Default single-row header (e.g. Packages page) */
+.wp-golf-header-card:not(.wp-golf-dashboard-header) {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    flex-wrap: wrap;
+    gap: 16px;
 }
 
 .wp-golf-header-card h2 {
@@ -52,6 +62,285 @@
 .wp-golf-header-actions {
     display: flex;
     gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Dashboard Event Header Card (2-Row Balanced Architecture) */
+.wp-golf-header-card.wp-golf-dashboard-header {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.wp-golf-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.wp-golf-title-meta {
+    flex: 1 1 380px;
+    min-width: 0;
+}
+
+.wp-golf-title-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.wp-golf-header-card h2.wp-golf-event-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--golf-primary);
+    line-height: 1.25;
+}
+
+.wp-golf-meta-p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.wp-golf-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.wp-golf-meta-item .dashicons {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
+    color: #94a3b8;
+}
+
+.wp-golf-meta-sep {
+    color: #cbd5e1;
+    font-size: 12px;
+}
+
+/* Status Badges */
+.wp-golf-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.wp-golf-status-badge .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.wp-golf-status-badge.status-upcoming {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.wp-golf-status-badge.status-closed {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+
+.wp-golf-status-badge.status-completed {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+/* Header Primary Actions */
+.wp-golf-header-primary-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.wp-golf-header-primary-actions .button-primary.wp-golf-btn-kiosk {
+    background: var(--golf-primary) !important;
+    border-color: var(--golf-primary-hover) !important;
+    color: #fff !important;
+    font-weight: 600;
+    font-size: 13px;
+    height: 38px;
+    line-height: 36px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    transition: all 0.15s ease;
+}
+
+.wp-golf-header-primary-actions .button-primary.wp-golf-btn-kiosk:hover {
+    background: var(--golf-primary-hover) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+}
+
+.wp-golf-header-primary-actions .button-primary.wp-golf-btn-kiosk .dashicons {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+}
+
+.wp-golf-header-primary-actions .button-secondary {
+    font-weight: 500;
+    font-size: 13px;
+    height: 38px;
+    line-height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 6px;
+    color: #334155;
+    border-color: #cbd5e1;
+    background: #ffffff;
+    transition: all 0.15s ease;
+}
+
+.wp-golf-header-primary-actions .button-secondary:hover {
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.wp-golf-header-primary-actions .button-secondary .dashicons {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    color: #64748b;
+}
+
+/* Header Bottom Row (Divider & Secondary Bar) */
+.wp-golf-header-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 14px;
+}
+
+/* Volunteer Kiosk PIN Badge */
+.wp-golf-kiosk-pin-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+
+.wp-golf-kiosk-pin-badge .pin-lock-icon {
+    color: var(--golf-primary);
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+}
+
+.wp-golf-kiosk-pin-badge .pin-label {
+    font-weight: 600;
+    font-size: 13px;
+    color: #334155;
+}
+
+.wp-golf-kiosk-pin-badge code {
+    font-family: monospace;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: var(--golf-dark);
+    min-width: 52px;
+    text-align: center;
+}
+
+.wp-golf-kiosk-pin-badge .btn-reset-pin {
+    color: #b45309;
+}
+
+.wp-golf-kiosk-pin-badge .pin-copy-feedback {
+    color: #15803d;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+/* Secondary Action Buttons */
+.wp-golf-header-secondary-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.wp-golf-header-secondary-actions .button {
+    height: 32px;
+    line-height: 30px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
+    border-color: #e2e8f0;
+    background: #ffffff;
+    border-radius: 5px;
+    transition: all 0.15s ease;
+}
+
+.wp-golf-header-secondary-actions .button:hover {
+    border-color: #cbd5e1;
+    color: #0f172a;
+    background: #f8fafc;
+}
+
+.wp-golf-header-secondary-actions .button .dashicons {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+    color: #64748b;
+}
+
+/* Highlight Target for Edit Tournament Section */
+#edit-tournament:target {
+    animation: highlightCard 1.5s ease-out;
+}
+
+@keyframes highlightCard {
+    0% { box-shadow: 0 0 0 3px rgba(201, 151, 56, 0.45); }
+    100% { box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
 }
 
 /* KPI Cards - Solid Monochromatic Athletic */
@@ -370,6 +659,18 @@
 @keyframes modalSlideIn {
     from { transform: translateY(-12px) scale(0.98); opacity: 0; }
     to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* Shotgun Golf Pro Admin Submenu Dividers */
+#adminmenu .toplevel_page_shotgun-golf-pro .wp-submenu li.sgp-menu-divider,
+#adminmenu .toplevel_page_shotgun-pro .wp-submenu li.sgp-menu-divider {
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    margin-top: 4px;
+    padding-top: 4px;
+}
+.admin-color-light #adminmenu .toplevel_page_shotgun-golf-pro .wp-submenu li.sgp-menu-divider,
+#adminmenu .toplevel_page_shotgun-pro .wp-submenu li.sgp-menu-divider {
+    border-top-color: rgba(0, 0, 0, 0.12);
 }
 
 
