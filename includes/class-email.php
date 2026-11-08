@@ -1301,7 +1301,7 @@ class WP_Charity_Golf_Email {
         if (in_array($template_key, ['registration_confirmation', 'check_cleared_receipt'], true)) {
             $settings   = get_option('shotgun_pro_golf_settings', []);
             $attach_pdf = !isset($settings['attach_pdf_receipt']) || !empty($settings['attach_pdf_receipt']);
-            if ($attach_pdf && class_exists('WP_Charity_Golf_PDF_Receipt')) {
+            if ($attach_pdf && class_exists('WP_Charity_Golf_PDF_Receipt') && Shotgun_Pro_Gate::can_use_pdf_receipts()) {
                 $sample_data = WP_Charity_Golf_PDF_Receipt::build_sample_tax_data($event_id);
                 $upload_dir  = wp_upload_dir();
                 $temp_dir    = trailingslashit($upload_dir['basedir']) . 'shotgun-golf-pro-receipts';

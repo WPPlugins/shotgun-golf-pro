@@ -63,6 +63,9 @@ class WP_Charity_Golf_Foursome_Portal {
      * Build the full Captain Magic Link URL
      */
     public static function get_magic_link(int $reg_id): string {
+        if (!class_exists('Shotgun_Pro_Gate') || !Shotgun_Pro_Gate::can_use_foursome_portal()) {
+            return '';
+        }
         $token = self::get_edit_token($reg_id);
         if (empty($token)) {
             return '';
@@ -225,6 +228,14 @@ class WP_Charity_Golf_Foursome_Portal {
      * Render the core portal HTML content
      */
     public static function render_portal_content(string $token, bool $is_standalone = false): void {
+        if (!class_exists('Shotgun_Pro_Gate') || !Shotgun_Pro_Gate::can_use_foursome_portal()) {
+            echo wp_kses_post(Shotgun_Pro_Gate::render_upgrade_card(
+                __('Captain "Manage My Foursome" Portal Requires Shotgun Golf Pro', 'shotgun-golf-pro'),
+                __('Empower team captains and corporate sponsors to manage their 4-player roster, handicaps, and polo shirt sizes via passwordless magic links in Shotgun Golf Pro.', 'shotgun-golf-pro'),
+                __('PRO FEATURE', 'shotgun-golf-pro')
+            ));
+            return;
+        }
         $reg = self::get_registration_by_token($token);
 
         if (!$reg) {
@@ -551,7 +562,7 @@ class WP_Charity_Golf_Foursome_Portal {
                 <p style="font-size: 11px; color: #78716c; margin: 6px 0 0; line-height: 1.4;">
                     <?php esc_html_e('In accordance with IRS Section 170(f)(8), no goods or services were provided in exchange for this contribution other than the recreational golf amenities and banquet meal specified above. Please retain this receipt for your personal tax records.', 'shotgun-golf-pro'); ?>
                 </p>
-                <?php if (class_exists('WP_Charity_Golf_PDF_Receipt') && !empty($reg_id)): ?>
+                <?php if (class_exists('WP_Charity_Golf_PDF_Receipt') && Shotgun_Pro_Gate::can_use_pdf_receipts() && !empty($reg_id)): ?>
                 <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #d6d3d1;">
                     <a href="<?php echo esc_url(WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($reg_id, $token)); ?>" target="_blank" class="sg-btn" style="display:inline-flex; align-items:center; gap:6px; background:#123e25; color:#ffffff; font-size:12px; font-weight:700; padding:6px 14px; text-decoration:none; border-radius:4px; box-shadow:0 1px 2px rgba(0,0,0,0.06);">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -575,6 +586,9 @@ class WP_Charity_Golf_Foursome_Portal {
      */
     public static function ajax_save_roster(): void {
         check_ajax_referer('golf_foursome_portal_nonce', 'portal_nonce');
+        if (!class_exists('Shotgun_Pro_Gate') || !Shotgun_Pro_Gate::can_use_foursome_portal()) {
+            wp_send_json_error(['message' => __('Captain portal requires Shotgun Golf Pro.', 'shotgun-golf-pro')], 403);
+        }
 
         $token  = isset($_POST['token']) ? sanitize_text_field(wp_unslash($_POST['token'])) : '';
         $reg_id = isset($_POST['reg_id']) ? absint(wp_unslash($_POST['reg_id'])) : 0;

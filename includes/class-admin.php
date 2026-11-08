@@ -1840,9 +1840,15 @@ class WP_Charity_Golf_Admin {
                             <button type="button" id="btnGolfSendTestEmail" class="button button-primary" style="background:#123e25; border-color:#0d2818; font-weight:700; padding:4px 16px;">
                                 <?php esc_html_e('Send Test to Me', 'shotgun-golf-pro'); ?>
                             </button>
-                            <a href="<?php echo esc_url(admin_url('admin-ajax.php?action=golf_download_sample_tax_receipt_pdf')); ?>" class="button button-secondary" target="_blank" style="font-weight:600;">
-                                <span class="dashicons dashicons-pdf" style="margin-top:3px; color:#b91c1c;"></span> <?php esc_html_e('Download Sample PDF Receipt', 'shotgun-golf-pro'); ?>
-                            </a>
+                            <?php if (class_exists('WP_Charity_Golf_PDF_Receipt') && Shotgun_Pro_Gate::can_use_pdf_receipts()) : ?>
+                                <a href="<?php echo esc_url(admin_url('admin-ajax.php?action=golf_download_sample_tax_receipt_pdf')); ?>" class="button button-secondary" target="_blank" style="font-weight:600;">
+                                    <span class="dashicons dashicons-pdf" style="margin-top:3px; color:#b91c1c;"></span> <?php esc_html_e('Download Sample PDF Receipt', 'shotgun-golf-pro'); ?>
+                                </a>
+                            <?php else : ?>
+                                <a href="<?php echo esc_url(Shotgun_Pro_Gate::get_upgrade_url()); ?>" class="button button-secondary" style="font-weight:600;">
+                                    <span class="dashicons dashicons-lock" style="margin-top:3px; color:#c99738;"></span> <?php esc_html_e('Upgrade to Pro for PDF Tax Receipts', 'shotgun-golf-pro'); ?>
+                                </a>
+                            <?php endif; ?>
                             <span id="golfTestEmailSpinner" class="spinner" style="float:none; margin:0 4px;"></span>
                             <span id="golfTestEmailNotice" style="font-size:13px; font-weight:600;"></span>
                         </div>
@@ -2351,10 +2357,19 @@ class WP_Charity_Golf_Admin {
                     <tr>
                         <th scope="row"><?php esc_html_e('PDF Tax Receipt Attachments', 'shotgun-golf-pro'); ?></th>
                         <td>
-                            <label>
-                                <input type="checkbox" name="shotgun_pro_golf_settings[attach_pdf_receipt]" value="1" <?php checked(!isset($settings['attach_pdf_receipt']) || !empty($settings['attach_pdf_receipt'])); ?>>
-                                <strong><?php esc_html_e('Automatically attach official PDF tax receipt to emails', 'shotgun-golf-pro'); ?></strong>
-                            </label>
+                            <?php if (Shotgun_Pro_Gate::can_use_pdf_receipts()) : ?>
+                                <label>
+                                    <input type="checkbox" name="shotgun_pro_golf_settings[attach_pdf_receipt]" value="1" <?php checked(!isset($settings['attach_pdf_receipt']) || !empty($settings['attach_pdf_receipt'])); ?>>
+                                    <strong><?php esc_html_e('Automatically attach official PDF tax receipt to emails', 'shotgun-golf-pro'); ?></strong>
+                                </label>
+                            <?php else : ?>
+                                <label style="opacity:0.65;">
+                                    <input type="checkbox" disabled>
+                                    <strong><?php esc_html_e('Automatically attach official PDF tax receipt to emails', 'shotgun-golf-pro'); ?></strong>
+                                    <span style="display:inline-block; background:#c99738; color:#0d2818; font-size:10px; font-weight:800; padding:2px 6px; border-radius:3px; margin-left:6px;">PRO</span>
+                                </label>
+                                <p style="margin:6px 0 0;"><a href="<?php echo esc_url(Shotgun_Pro_Gate::get_upgrade_url()); ?>" style="font-weight:700; color:#123e25;"><?php esc_html_e('Upgrade to Shotgun Golf Pro to unlock automated IRS 501(c)(3) PDF tax receipt attachments &rarr;', 'shotgun-golf-pro'); ?></a></p>
+                            <?php endif; ?>
                             <p class="description"><?php esc_html_e('Compiles a standalone, IRS § 170(f)(8) & § 6115 compliant PDF receipt and attaches it to registration confirmations and payment cleared notices. Donors can also download this PDF anytime from their Captain Portal.', 'shotgun-golf-pro'); ?></p>
                         </td>
                     </tr>

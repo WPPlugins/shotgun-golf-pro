@@ -1430,7 +1430,7 @@ class WP_Charity_Golf_CPT {
      */
     public static function filter_registration_row_actions(array $actions, WP_Post $post): array {
         if ($post->post_type === 'golf_registration') {
-            if (class_exists('WP_Charity_Golf_PDF_Receipt')) {
+            if (class_exists('WP_Charity_Golf_PDF_Receipt') && Shotgun_Pro_Gate::can_use_pdf_receipts()) {
                 $download_url = WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($post->ID);
                 $actions['pdf_receipt'] = sprintf(
                     '<a href="%s" target="_blank" title="%s">%s</a>',
@@ -1973,9 +1973,15 @@ class WP_Charity_Golf_CPT {
 
                     <div>
                         <label><strong><?php esc_html_e('PDF Receipt:', 'shotgun-golf-pro'); ?></strong></label><br>
-                        <a href="<?php echo esc_url(class_exists('WP_Charity_Golf_PDF_Receipt') ? WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($post->ID) : '#'); ?>" target="_blank" class="button" style="margin-top:2px;">
-                            <span class="dashicons dashicons-pdf" style="margin-top:4px; color:#b91c1c;"></span> <?php esc_html_e('Download PDF Tax Receipt', 'shotgun-golf-pro'); ?>
-                        </a>
+                        <?php if (class_exists('WP_Charity_Golf_PDF_Receipt') && Shotgun_Pro_Gate::can_use_pdf_receipts()) : ?>
+                            <a href="<?php echo esc_url(WP_Charity_Golf_PDF_Receipt::get_pdf_download_url($post->ID)); ?>" target="_blank" class="button" style="margin-top:2px;">
+                                <span class="dashicons dashicons-pdf" style="margin-top:4px; color:#b91c1c;"></span> <?php esc_html_e('Download PDF Tax Receipt', 'shotgun-golf-pro'); ?>
+                            </a>
+                        <?php else : ?>
+                            <a href="<?php echo esc_url(Shotgun_Pro_Gate::get_upgrade_url()); ?>" class="button" style="margin-top:2px;">
+                                <span class="dashicons dashicons-lock" style="margin-top:4px; color:#c99738;"></span> <?php esc_html_e('Upgrade to Pro for PDF Tax Receipts', 'shotgun-golf-pro'); ?>
+                            </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 

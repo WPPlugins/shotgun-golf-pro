@@ -3,7 +3,7 @@ Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.6.0
+Stable tag: 2.7.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -96,6 +96,12 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 
 == Changelog ==
 
+= 2.7.0 =
+* Tiered Architecture & Freemius Preprocessor Integration: Configured official Freemius preprocessor directives (`__premium_only` and `@fs_premium_only`) to deliver a 100% WordPress.org Guideline 5 & 6 compliant Free Starter build alongside the full commercial Pro distribution.
+* Pro Tier Gating: Added `Shotgun_Pro_Gate::can_use_pdf_receipts()` gate for Official IRS 501(c)(3) Native PDF 1.4 Tax Receipt attachments and downloads, while keeping all 8 branded HTML tournament emails and the Email Templates preview tool in the Free Starter tier.
+* Demo Sandbox Support: Added `SHOTGUN_PRO_DEMO_MODE` support in `Shotgun_Pro_Gate` for live interactive sandbox evaluation environments.
+* Automated CI/CD Pipeline: Updated WordPress.org SVN deployment workflow to automatically unpack and verify the Freemius-preprocessed `shotgun-golf-pro__free.zip` artifact.
+
 = 2.6.0 =
 * Major Feature: Native PDF 1.4 Vector Tax Receipt Engine: Zero-dependency compiler generating official IRS-compliant 501(c)(3) Quid Pro Quo tax receipts in < 2ms without third-party vendor bloat (Closes #65).
 * Automated PDF Email Attachments: Automatically generates and attaches the official PDF tax receipt to donor confirmation and check-cleared emails.
@@ -182,6 +188,9 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.7.0 =
+Updates Freemius Free Starter and Pro tier architecture, adds Pro gating for automated PDF 1.4 tax receipt attachments, and synchronizes WordPress.org and Freemius release pipelines.
 
 = 2.6.0 =
 Major feature release adding the zero-dependency Native PDF 1.4 Tax Receipt engine with automatic email attachments and self-service downloads for 501(c)(3) tournament donations. Highly recommended for all charity tournaments.
