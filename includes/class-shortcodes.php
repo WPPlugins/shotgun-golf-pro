@@ -108,6 +108,8 @@ class WP_Charity_Golf_Shortcodes {
         $stats      = WP_Charity_Golf_CPT::get_event_stats($event_id);
         $givelify   = get_post_meta($event_id, '_golf_givelify_url', true);
         $status     = get_post_meta($event_id, '_golf_event_status', true);
+        $org_logo   = WP_Charity_Golf_CPT::get_organization_logo($event_id);
+        $org_name   = WP_Charity_Golf_CPT::get_organization_name($event_id);
         $timestamp  = $date_str ? strtotime($date_str . ' ' . $time_str) : 0;
         $formatted_date = $date_str ? gmdate('l, F j, Y', strtotime($date_str)) : 'Date To Be Announced';
 
@@ -116,6 +118,11 @@ class WP_Charity_Golf_Shortcodes {
         <section class="golf-hero">
             <div class="golf-hero-overlay"></div>
             <div class="golf-wrapper golf-hero-content">
+                <?php if (!empty($org_logo)): ?>
+                    <div class="golf-hero-org-logo" style="margin:0 auto 14px; display:flex; justify-content:center;">
+                        <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:68px; max-width:240px; width:auto; height:auto; display:block; object-fit:contain; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.35));">
+                    </div>
+                <?php endif; ?>
                 <div class="golf-badge-pill">Annual Charity Golf Classic</div>
                 <h1 class="golf-hero-title"><?php echo esc_html($title); ?></h1>
                 
@@ -177,30 +184,75 @@ class WP_Charity_Golf_Shortcodes {
      * Packages & Sponsorship Tiers Grid
      */
     public static function render_packages_grid(array $atts = []): string {
-        $event_id = !empty($atts['id']) ? absint($atts['id']) : WP_Charity_Golf_CPT::get_active_event_id();
-        $packages = WP_Charity_Golf_CPT::get_event_packages($event_id);
-
-        $stats = WP_Charity_Golf_CPT::get_event_stats($event_id);
+        $event_id   = !empty($atts['id']) ? absint($atts['id']) : WP_Charity_Golf_CPT::get_active_event_id();
+        $packages   = WP_Charity_Golf_CPT::get_event_packages($event_id);
+        $stats      = WP_Charity_Golf_CPT::get_event_stats($event_id);
+        $reg_closed = WP_Charity_Golf_CPT::is_registration_closed($event_id);
 
         ob_start();
+        if (!empty($reg_closed['closed']) && !empty($reg_closed['reason'])) :
+            ?>
+            <div class="golf-reg-closed-banner" style="max-width:920px; margin:0 auto 24px; padding:14px 20px; background:#fef3c7; border:1px solid #c99738; border-left:5px solid #123e25; border-radius:10px; color:#78350f; font-weight:600; font-size:15px; text-align:center;">
+                <?php echo esc_html($reg_closed['reason']); ?>
+            </div>
+            <?php
+        endif;
         ?>
         <div class="golf-packages-grid">
             <?php foreach ($packages as $key => $pkg): 
-                $is_featured = ($key === 'title' || $key === 'gold' || $key === 'diamond');
-                $pkg_players = (int) ($pkg['players'] ?? 0);
-                $is_full     = ($pkg_players > 0 && $stats['available_slots'] < $pkg_players);
+                $is_featured    = ($key === 'title' || $key === 'gold' || $key === 'diamond');
+                $pkg_players    = (int) ($pkg['players'] ?? 0);
+                $pkg_max        = absint($pkg['max_qty'] ?? 0);
+                $pkg_taken      = absint($stats['package_counts'][$key] ?? 0);
+                $pkg_spots_left = $pkg_max > 0 ? max(0, $pkg_max - $pkg_taken) : 999;
+                $is_tier_full   = ($pkg_max > 0 && $pkg_taken >= $pkg_max);
+                $is_full        = $is_tier_full || ($pkg_players > 0 && $stats['available_slots'] < $pkg_players);
                 ?>
                 <div class="golf-package-card <?php echo $is_featured ? 'golf-card-featured' : ''; ?>" data-package="<?php echo esc_attr($key); ?>">
-                    <?php if (!empty($pkg['badge'])): ?>
-                        <div class="golf-card-badge"><?php echo esc_html($pkg['badge']); ?></div>
-                    <?php elseif ($is_full): ?>
+                    <?php if ($is_full): ?>
                         <div class="golf-card-badge" style="background:#ef4444; color:#fff;"><?php esc_html_e('Sold Out', 'shotgun-golf-pro'); ?></div>
+                    <?php elseif (!empty($pkg['badge'])): ?>
+                        <div class="golf-card-badge"><?php echo esc_html($pkg['badge']); ?></div>
                     <?php endif; ?>
                     
                     <h3 class="golf-package-title"><?php echo esc_html($pkg['name']); ?></h3>
                     <div class="golf-package-price">
                         <span class="golf-curr">$</span><span class="golf-amt"><?php echo esc_html(number_format($pkg['price'], 0)); ?></span>
                     </div>
+                    <?php if ($pkg_max > 0 && empty($reg_closed['closed'])): ?>
+                        <div class="golf-pkg-inventory-pill" style="margin:-4px 0 10px;">
+                            <?php if ($is_tier_full): ?>
+                                <span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; background:#fee2e2; color:#991b1b; border:1px solid #fecaca;">
+                                    <?php esc_html_e('All Sponsorship Spots Claimed', 'shotgun-golf-pro'); ?>
+                                </span>
+                            <?php elseif ($pkg_spots_left <= 3): ?>
+                                <span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; background:#fef3c7; color:#78350f; border:1px solid #c99738;">
+                                    <?php
+                                    echo esc_html(
+                                        sprintf(
+                                            /* translators: %d: number of spots remaining in this package tier */
+                                            _n('Only %d Spot Remaining', 'Only %d Spots Remaining', $pkg_spots_left, 'shotgun-golf-pro'),
+                                            $pkg_spots_left
+                                        )
+                                    );
+                                    ?>
+                                </span>
+                            <?php else: ?>
+                                <span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; background:rgba(18,62,37,0.08); color:#123e25; border:1px solid rgba(18,62,37,0.18);">
+                                    <?php
+                                    echo esc_html(
+                                        sprintf(
+                                            /* translators: 1: spots remaining, 2: total spots in tier */
+                                            __('%1$d of %2$d Spots Available', 'shotgun-golf-pro'),
+                                            $pkg_spots_left,
+                                            $pkg_max
+                                        )
+                                    );
+                                    ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                     <p class="golf-package-desc"><?php echo esc_html($pkg['description']); ?></p>
 
                     <ul class="golf-package-features">
@@ -212,7 +264,11 @@ class WP_Charity_Golf_Shortcodes {
                         <?php endforeach; ?>
                     </ul>
 
-                    <?php if ($is_full): ?>
+                    <?php if (!empty($reg_closed['closed'])): ?>
+                        <button type="button" class="golf-btn golf-btn-block" disabled style="background:#cbd5e1; color:#475569; cursor:not-allowed; font-weight:700; border:none;">
+                            <?php esc_html_e('Registration Closed', 'shotgun-golf-pro'); ?>
+                        </button>
+                    <?php elseif ($is_full): ?>
                         <button type="button" class="golf-btn golf-btn-block golf-btn-open-waitlist" data-event-id="<?php echo esc_attr($event_id); ?>" data-package-id="<?php echo esc_attr($key); ?>" data-package-name="<?php echo esc_attr($pkg['name']); ?>" data-players="<?php echo esc_attr($pkg_players ?: 1); ?>" style="background:#e0a82e; color:#0d2316; font-weight:700;">
                             <?php esc_html_e('Join Standby Waitlist', 'shotgun-golf-pro'); ?>
                         </button>
@@ -541,6 +597,8 @@ class WP_Charity_Golf_Shortcodes {
         $event_id = !empty($atts['id']) ? absint($atts['id']) : WP_Charity_Golf_CPT::get_active_event_id();
         $upsell   = WP_Charity_Golf_CPT::get_event_upsell_config($event_id);
         $waiver   = WP_Charity_Golf_CPT::get_event_waiver_config($event_id);
+        $org_logo = WP_Charity_Golf_CPT::get_organization_logo($event_id);
+        $org_name = WP_Charity_Golf_CPT::get_organization_name($event_id);
         ob_start();
         ?>
         <div class="golf-modal-backdrop" id="golfRegModal" style="display:none;">
@@ -548,10 +606,15 @@ class WP_Charity_Golf_Shortcodes {
                 <button type="button" class="golf-modal-close" id="golfModalClose">&times;</button>
                 
                 <div class="golf-modal-header">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:8px;">
-                        <div>
-                            <span class="golf-badge-pill" id="modalPackageBadge">Registration</span>
-                            <h3 id="modalPackageTitle" style="margin:6px 0 2px;">Package Selection</h3>
+                    <div class="golf-modal-top-row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:12px; padding-right:52px;">
+                        <div style="flex:1; min-width:0;">
+                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:4px;">
+                                <?php if (!empty($org_logo)): ?>
+                                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" class="golf-modal-org-logo" style="max-height:32px; max-width:130px; width:auto; height:auto; object-fit:contain; display:block;">
+                                <?php endif; ?>
+                                <span class="golf-badge-pill" id="modalPackageBadge" style="margin:0;">Registration</span>
+                            </div>
+                            <h3 id="modalPackageTitle" style="margin:4px 0 2px;">Package Selection</h3>
                         </div>
                         <div class="golf-modal-price" id="modalPackagePrice">$0.00</div>
                     </div>
@@ -562,19 +625,19 @@ class WP_Charity_Golf_Shortcodes {
                     </div>
                     <div class="golf-wizard-steps-header" id="golfWizardStepsHeader">
                         <div class="golf-wizard-step-pill active" data-step-target="1" id="pillStep1">
-                            <span class="pill-num">1</span>
+                            <span class="pill-num" id="pillNum1">1</span>
                             <span class="pill-text"><?php esc_html_e('Contact', 'shotgun-golf-pro'); ?></span>
                         </div>
                         <div class="golf-wizard-step-pill" data-step-target="2" id="pillStep2">
-                            <span class="pill-num">2</span>
+                            <span class="pill-num" id="pillNum2">2</span>
                             <span class="pill-text"><?php esc_html_e('Roster', 'shotgun-golf-pro'); ?></span>
                         </div>
                         <div class="golf-wizard-step-pill" data-step-target="3" id="pillStep3">
-                            <span class="pill-num">3</span>
+                            <span class="pill-num" id="pillNum3">3</span>
                             <span class="pill-text"><?php esc_html_e('Perks', 'shotgun-golf-pro'); ?></span>
                         </div>
                         <div class="golf-wizard-step-pill" data-step-target="4" id="pillStep4">
-                            <span class="pill-num">4</span>
+                            <span class="pill-num" id="pillNum4">4</span>
                             <span class="pill-text"><?php esc_html_e('Checkout', 'shotgun-golf-pro'); ?></span>
                         </div>
                     </div>
@@ -606,7 +669,7 @@ class WP_Charity_Golf_Shortcodes {
                     <div class="golf-wizard-step active" id="wizardStep1" data-step="1">
                         <div class="golf-form-section" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
                             <div class="golf-step-instruction">
-                                <h4>1. <?php esc_html_e('Contact & Organization Details', 'shotgun-golf-pro'); ?></h4>
+                                <h4><span class="step-head-num" id="stepHeadNum1">1</span>. <?php esc_html_e('Contact & Organization Details', 'shotgun-golf-pro'); ?></h4>
                                 <p class="golf-section-subtext"><?php esc_html_e('We will send your tournament confirmation, tax receipt, and captain management link here.', 'shotgun-golf-pro'); ?></p>
                             </div>
 
@@ -656,7 +719,7 @@ class WP_Charity_Golf_Shortcodes {
                     <div class="golf-wizard-step" id="wizardStep2" data-step="2" style="display:none;">
                         <div class="golf-form-section" id="rosterSection" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
                             <div class="golf-step-instruction">
-                                <h4>2. <?php esc_html_e('Golfer Roster Information', 'shotgun-golf-pro'); ?></h4>
+                                <h4><span class="step-head-num" id="stepHeadNum2">2</span>. <?php esc_html_e('Golfer Roster Information', 'shotgun-golf-pro'); ?></h4>
                                 <p class="golf-section-subtext" id="rosterSubtext"><?php esc_html_e('Enter player details now, or submit later anytime via your Captain Magic Link.', 'shotgun-golf-pro'); ?></p>
                             </div>
 
@@ -686,7 +749,7 @@ class WP_Charity_Golf_Shortcodes {
                     <div class="golf-wizard-step" id="wizardStep3" data-step="3" style="display:none;">
                         <div class="golf-form-section" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
                             <div class="golf-step-instruction">
-                                <h4>3. <?php esc_html_e('Tournament Perks & Add-Ons', 'shotgun-golf-pro'); ?></h4>
+                                <h4><span class="step-head-num" id="stepHeadNum3">3</span>. <?php esc_html_e('Tournament Perks & Add-Ons', 'shotgun-golf-pro'); ?></h4>
                                 <p class="golf-section-subtext"><?php esc_html_e('Maximize your day on the green with tournament package upgrades and entries.', 'shotgun-golf-pro'); ?></p>
                             </div>
 
@@ -715,28 +778,78 @@ class WP_Charity_Golf_Shortcodes {
                                 </div>
                             <?php endif; ?>
 
-                            <div class="golf-addon-row">
-                                <div class="golf-addon-info">
-                                    <strong><?php esc_html_e('Extra Mulligans', 'shotgun-golf-pro'); ?></strong>
-                                    <span><?php esc_html_e('$10 each (Limit 2 per golfer). Perfect for do-overs off the tee!', 'shotgun-golf-pro'); ?></span>
+                            <?php
+                            $event_addons = WP_Charity_Golf_CPT::get_event_addons($event_id);
+                            foreach ($event_addons as $addon_item) :
+                                if (isset($addon_item['enabled']) && !$addon_item['enabled']) {
+                                    continue;
+                                }
+                                $addon_id    = sanitize_key($addon_item['id'] ?? '');
+                                $addon_title = $addon_item['title'] ?? '';
+                                $addon_desc  = $addon_item['description'] ?? '';
+                                $addon_price = floatval($addon_item['price'] ?? 10.00);
+                                $addon_type  = ($addon_item['type'] ?? 'counter') === 'checkbox' ? 'checkbox' : 'counter';
+                                $addon_max   = max(1, absint($addon_item['max_qty'] ?? 16));
+                                if (!$addon_id || !$addon_title) {
+                                    continue;
+                                }
+                                ?>
+                                <div class="golf-addon-row">
+                                    <div class="golf-addon-info">
+                                        <strong>
+                                            <?php echo esc_html($addon_title); ?>
+                                            <span style="color:#123e25; font-weight:700; font-size:13px; margin-left:6px;">(+$<?php echo esc_html(number_format($addon_price, 2)); ?>)</span>
+                                        </strong>
+                                        <?php if (!empty($addon_desc)) : ?>
+                                            <span><?php echo esc_html($addon_desc); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($addon_type === 'checkbox') : ?>
+                                        <div class="golf-addon-counter" style="padding:4px 8px;">
+                                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; font-weight:600; font-size:13px; color:#0f172a;">
+                                                <input
+                                                    type="checkbox"
+                                                    id="<?php echo esc_attr($addon_id); ?>"
+                                                    name="custom_addons[<?php echo esc_attr($addon_id); ?>]"
+                                                    class="golf-custom-addon-input"
+                                                    value="1"
+                                                    data-addon-id="<?php echo esc_attr($addon_id); ?>"
+                                                    data-addon-title="<?php echo esc_attr($addon_title); ?>"
+                                                    data-addon-price="<?php echo esc_attr($addon_price); ?>"
+                                                    data-addon-type="checkbox"
+                                                    style="accent-color:#123e25; width:18px; height:18px; cursor:pointer;"
+                                                >
+                                                <?php esc_html_e('Add', 'shotgun-golf-pro'); ?>
+                                            </label>
+                                        </div>
+                                    <?php else : ?>
+                                        <?php
+                                        /* translators: %s: add-on title */
+                                        $dec_label = sprintf(__('Decrease %s', 'shotgun-golf-pro'), $addon_title);
+                                        /* translators: %s: add-on title */
+                                        $inc_label = sprintf(__('Increase %s', 'shotgun-golf-pro'), $addon_title);
+                                        ?>
+                                        <div class="golf-addon-counter">
+                                            <button type="button" class="btn-qty" data-action="dec" data-target="<?php echo esc_attr($addon_id); ?>" aria-label="<?php echo esc_attr($dec_label); ?>">-</button>
+                                            <input
+                                                type="number"
+                                                id="<?php echo esc_attr($addon_id); ?>"
+                                                name="custom_addons[<?php echo esc_attr($addon_id); ?>]"
+                                                class="golf-custom-addon-input"
+                                                value="0"
+                                                min="0"
+                                                max="<?php echo esc_attr($addon_max); ?>"
+                                                data-addon-id="<?php echo esc_attr($addon_id); ?>"
+                                                data-addon-title="<?php echo esc_attr($addon_title); ?>"
+                                                data-addon-price="<?php echo esc_attr($addon_price); ?>"
+                                                data-addon-type="counter"
+                                                readonly
+                                            >
+                                            <button type="button" class="btn-qty" data-action="inc" data-target="<?php echo esc_attr($addon_id); ?>" aria-label="<?php echo esc_attr($inc_label); ?>">+</button>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
-                                <div class="golf-addon-counter">
-                                    <button type="button" class="btn-qty" data-action="dec" data-target="extra_mulligans" aria-label="Decrease mulligans">-</button>
-                                    <input type="number" id="extra_mulligans" name="extra_mulligans" value="0" min="0" max="16" readonly>
-                                    <button type="button" class="btn-qty" data-action="inc" data-target="extra_mulligans" aria-label="Increase mulligans">+</button>
-                                </div>
-                            </div>
-                            <div class="golf-addon-row">
-                                <div class="golf-addon-info">
-                                    <strong><?php esc_html_e('50/50 Raffle Ticket Pack', 'shotgun-golf-pro'); ?></strong>
-                                    <span><?php esc_html_e('$20 per pack of 5 entries. Half the pot goes to foundation scholarships!', 'shotgun-golf-pro'); ?></span>
-                                </div>
-                                <div class="golf-addon-counter">
-                                    <button type="button" class="btn-qty" data-action="dec" data-target="extra_raffles" aria-label="Decrease raffles">-</button>
-                                    <input type="number" id="extra_raffles" name="extra_raffles" value="0" min="0" max="20" readonly>
-                                    <button type="button" class="btn-qty" data-action="inc" data-target="extra_raffles" aria-label="Increase raffles">+</button>
-                                </div>
-                            </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
 
@@ -753,7 +866,7 @@ class WP_Charity_Golf_Shortcodes {
                     <div class="golf-wizard-step" id="wizardStep4" data-step="4" style="display:none;">
                         <div class="golf-form-section" style="border-bottom:none; margin-bottom:0; padding-bottom:0;">
                             <div class="golf-step-instruction">
-                                <h4>4. <?php esc_html_e('Review & Payment', 'shotgun-golf-pro'); ?></h4>
+                                <h4><span class="step-head-num" id="stepHeadNum4">4</span>. <?php esc_html_e('Review & Payment', 'shotgun-golf-pro'); ?></h4>
                                 <p class="golf-section-subtext"><?php esc_html_e('Review your order summary, accept tournament terms, and complete registration.', 'shotgun-golf-pro'); ?></p>
                             </div>
 
@@ -951,6 +1064,12 @@ class WP_Charity_Golf_Shortcodes {
                             <?php esc_html_e('Official 501(c)(3) Tax Substantiation', 'shotgun-golf-pro'); ?>
                         </h4>
                         <div id="golfSuccessTaxDetails" style="line-height:1.5;"></div>
+                        <div id="golfSuccessPdfAction" style="margin-top:10px; display:none;">
+                            <a href="#" id="golfSuccessPdfLink" target="_blank" class="golf-btn golf-btn-secondary" style="font-size:12px; padding:8px 14px; display:inline-flex; align-items:center; gap:6px; background:#ffffff; border:1.5px solid #c99738; color:#123e25; font-weight:700; text-decoration:none; border-radius:6px;">
+                                <span class="sg-icon" style="width:14px;height:14px;color:#b91c1c;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg></span>
+                                <span><?php esc_html_e('Download Official 501(c)(3) PDF Tax Receipt', 'shotgun-golf-pro'); ?></span>
+                            </a>
+                        </div>
                     </div>
 
                     <!-- 1-Click Add to Calendar Card -->
@@ -970,8 +1089,8 @@ class WP_Charity_Golf_Shortcodes {
             <div class="golf-modal-dialog" style="max-width:540px;">
                 <button type="button" class="golf-modal-close" id="golfWaitlistModalClose">&times;</button>
 
-                <div class="golf-modal-header" style="border-bottom:1px solid #f1f5f9; padding-bottom:16px;">
-                    <span class="golf-badge-pill" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;"><?php esc_html_e('Official Standby Waitlist', 'shotgun-golf-pro'); ?></span>
+                <div class="golf-modal-header" style="border-bottom:1px solid #f1f5f9; padding-bottom:16px; padding-right:48px;">
+                    <span class="golf-badge-pill" id="waitlistModalBadge"><?php esc_html_e('Official Standby Waitlist', 'shotgun-golf-pro'); ?></span>
                     <h3 style="margin-top:6px;"><?php esc_html_e('Join the Tournament Waitlist', 'shotgun-golf-pro'); ?></h3>
                     <p style="color:#64748b; font-size:13px; margin:4px 0 0; line-height:1.4;">
                         <?php esc_html_e('The player field is currently at maximum capacity. Complete this request to secure your spot in our standby priority queue. When a spot opens up, you will receive an instant private checkout link.', 'shotgun-golf-pro'); ?>
@@ -1082,6 +1201,8 @@ class WP_Charity_Golf_Shortcodes {
         $stats         = WP_Charity_Golf_CPT::get_event_stats($event_id);
         $status        = get_post_meta($event_id, '_golf_event_status', true) ?: 'upcoming';
         $awards        = get_post_meta($event_id, '_golf_awards_data', true) ?: [];
+        $org_logo      = WP_Charity_Golf_CPT::get_organization_logo($event_id);
+        $org_name      = WP_Charity_Golf_CPT::get_organization_name($event_id);
 
         ob_start();
         ?>
@@ -1090,9 +1211,15 @@ class WP_Charity_Golf_Shortcodes {
                 <!-- PASSCODE LOCKSCREEN -->
                 <div class="golf-kiosk-lockscreen" id="kioskLockscreen">
                     <div class="golf-lock-card">
-                        <div class="golf-lock-crest">
-                            <span class="sg-icon" style="width:30px;height:30px;color:#ffffff;"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg></span>
-                        </div>
+                        <?php if (!empty($org_logo)): ?>
+                            <div class="golf-lock-org-logo" style="margin:0 auto 14px; display:flex; justify-content:center;">
+                                <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:52px; max-width:200px; width:auto; height:auto; display:block; object-fit:contain;">
+                            </div>
+                        <?php else: ?>
+                            <div class="golf-lock-crest">
+                                <span class="sg-icon" style="width:30px;height:30px;color:#ffffff;"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg></span>
+                            </div>
+                        <?php endif; ?>
                         <span class="golf-badge-pill" style="margin-bottom:12px;"><?php esc_html_e('Staff Operations Gate', 'shotgun-golf-pro'); ?></span>
                         <h2 class="golf-lock-title"><?php echo esc_html($title); ?></h2>
                         <p class="golf-lock-subtitle"><?php esc_html_e('Enter the tournament committee passcode to access the morning check-in terminal and official scoring desk.', 'shotgun-golf-pro'); ?></p>
@@ -1196,9 +1323,15 @@ class WP_Charity_Golf_Shortcodes {
                     <!-- Top Operational Bar -->
                     <header class="golf-kiosk-topbar">
                         <div class="kiosk-brand">
-                            <div class="kiosk-logo-badge">
-                                <span class="sg-icon" style="width:24px;height:24px;color:#ffffff;"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg></span>
-                            </div>
+                            <?php if (!empty($org_logo)): ?>
+                                <div class="kiosk-org-logo-wrap" style="display:flex; align-items:center; justify-content:center; padding:4px 8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); border-radius:8px;">
+                                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:38px; max-width:140px; width:auto; height:auto; display:block; object-fit:contain;">
+                                </div>
+                            <?php else: ?>
+                                <div class="kiosk-logo-badge">
+                                    <span class="sg-icon" style="width:24px;height:24px;color:#ffffff;"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg></span>
+                                </div>
+                            <?php endif; ?>
                             <div>
                                 <h1 class="kiosk-event-title"><?php echo esc_html($title); ?></h1>
                                 <div class="kiosk-meta">

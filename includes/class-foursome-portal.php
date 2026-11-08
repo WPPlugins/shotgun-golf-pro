@@ -295,7 +295,8 @@ class WP_Charity_Golf_Foursome_Portal {
 
         // 501(c)(3) calculation
         $settings     = get_option('shotgun_pro_golf_settings', []);
-        $org_name     = !empty($settings['tax_org_name']) ? $settings['tax_org_name'] : get_bloginfo('name');
+        $org_name     = WP_Charity_Golf_CPT::get_organization_name($event_id);
+        $org_logo     = WP_Charity_Golf_CPT::get_organization_logo($event_id);
         $ein          = !empty($settings['tax_ein']) ? $settings['tax_ein'] : '';
         $fmv_per_golf = isset($settings['tax_fmv_per_golfer']) ? (float)$settings['tax_fmv_per_golfer'] : 100.00;
         $total_fmv    = $slot_count * $fmv_per_golf;
@@ -304,9 +305,15 @@ class WP_Charity_Golf_Foursome_Portal {
 
         <!-- Header -->
         <header class="sg-portal-header">
-            <div class="sg-portal-crest">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg>
-            </div>
+            <?php if (!empty($org_logo)): ?>
+                <div class="sg-portal-org-logo" style="margin:0 auto 14px; display:flex; justify-content:center;">
+                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:56px; max-width:220px; width:auto; height:auto; display:block; object-fit:contain;">
+                </div>
+            <?php else: ?>
+                <div class="sg-portal-crest">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg>
+                </div>
+            <?php endif; ?>
             <span class="sg-portal-badge"><?php esc_html_e('Captain Roster Portal', 'shotgun-golf-pro'); ?></span>
             <h1 class="sg-portal-title"><?php echo esc_html($event_title); ?></h1>
             <p class="sg-portal-sub">

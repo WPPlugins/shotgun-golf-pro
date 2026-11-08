@@ -400,12 +400,24 @@ class WP_Charity_Golf_Admin {
                 update_post_meta($save_id, '_golf_event_date', sanitize_text_field(wp_unslash($_POST['event_date'] ?? '')));
                 update_post_meta($save_id, '_golf_event_time', sanitize_text_field(wp_unslash($_POST['event_time'] ?? '09:00')));
                 update_post_meta($save_id, '_golf_roster_deadline', sanitize_text_field(wp_unslash($_POST['roster_deadline'] ?? '')));
+                update_post_meta($save_id, '_golf_close_reg_at_deadline', !empty($_POST['close_reg_at_deadline']) ? '1' : '0');
                 update_post_meta($save_id, '_golf_player_cap', absint(wp_unslash($_POST['player_cap'] ?? 144)));
                 update_post_meta($save_id, '_golf_course_name', sanitize_text_field(wp_unslash($_POST['course_name'] ?? '')));
                 update_post_meta($save_id, '_golf_course_address', sanitize_textarea_field(wp_unslash($_POST['course_address'] ?? '')));
                 update_post_meta($save_id, '_golf_course_phone', sanitize_text_field(wp_unslash($_POST['course_phone'] ?? '')));
                 update_post_meta($save_id, '_golf_map_embed_url', esc_url_raw(wp_unslash($_POST['map_embed_url'] ?? '')));
                 update_post_meta($save_id, '_golf_givelify_url', esc_url_raw(wp_unslash($_POST['givelify_url'] ?? '')));
+                if (isset($_POST['org_logo_url'])) {
+                    $clean_logo = esc_url_raw(wp_unslash($_POST['org_logo_url']));
+                    update_post_meta($save_id, '_golf_org_logo_url', $clean_logo);
+                    if (!empty($clean_logo)) {
+                        $cur_settings = get_option('shotgun_pro_golf_settings', []);
+                        if (empty($cur_settings['email_logo_url'])) {
+                            $cur_settings['email_logo_url'] = $clean_logo;
+                            update_option('shotgun_pro_golf_settings', $cur_settings);
+                        }
+                    }
+                }
 
                 if (isset($_POST['event_schedule_raw'])) {
                     $raw_schedule   = sanitize_textarea_field(wp_unslash($_POST['event_schedule_raw']));
@@ -439,12 +451,15 @@ class WP_Charity_Golf_Admin {
         $course    = $active_id ? get_post_meta($active_id, '_golf_course_name', true) : '';
         $date      = $active_id ? get_post_meta($active_id, '_golf_event_date', true) : '';
         $time      = $active_id ? (get_post_meta($active_id, '_golf_event_time', true) ?: '09:00') : '09:00';
-        $roster_deadline = $active_id ? get_post_meta($active_id, '_golf_roster_deadline', true) : '';
+        $roster_deadline       = $active_id ? get_post_meta($active_id, '_golf_roster_deadline', true) : '';
+        $close_reg_at_deadline = $active_id ? get_post_meta($active_id, '_golf_close_reg_at_deadline', true) : '';
+        $enforce_close_deadline = ($close_reg_at_deadline === '' || $close_reg_at_deadline === '1' || $close_reg_at_deadline === 1 || $close_reg_at_deadline === true);
         $address   = $active_id ? get_post_meta($active_id, '_golf_course_address', true) : '';
         $phone     = $active_id ? get_post_meta($active_id, '_golf_course_phone', true) : '';
-        $map_url   = $active_id ? get_post_meta($active_id, '_golf_map_embed_url', true) : '';
-        $givelify  = $active_id ? get_post_meta($active_id, '_golf_givelify_url', true) : '';
-        $public_url= WP_Charity_Golf_CPT::get_public_tournament_url($active_id);
+        $map_url      = $active_id ? get_post_meta($active_id, '_golf_map_embed_url', true) : '';
+        $givelify     = $active_id ? get_post_meta($active_id, '_golf_givelify_url', true) : '';
+        $org_logo_url = $active_id ? WP_Charity_Golf_CPT::get_organization_logo($active_id) : '';
+        $public_url   = WP_Charity_Golf_CPT::get_public_tournament_url($active_id);
         $current_pin = self::get_staff_pin();
 
         $schedule_items = $active_id ? WP_Charity_Golf_CPT::get_event_schedule($active_id) : WP_Charity_Golf_CPT::get_default_schedule();
@@ -648,6 +663,12 @@ class WP_Charity_Golf_Admin {
                                 <td>
                                     <input type="datetime-local" name="roster_deadline" id="roster_deadline" value="<?php echo esc_attr($roster_deadline); ?>" class="regular-text">
                                     <p class="description"><?php esc_html_e('Optional custom cut-off deadline for player registration and roster changes. If left blank, automatically defaults to 72 hours before the tournament start.', 'shotgun-golf-pro'); ?></p>
+                                    <div style="margin-top:8px;">
+                                        <label style="font-weight:600; color:#123e25; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                                            <input type="checkbox" name="close_reg_at_deadline" value="1" <?php checked($enforce_close_deadline, true); ?>>
+                                            <?php esc_html_e('Automatically close online registration when this deadline passes', 'shotgun-golf-pro'); ?>
+                                        </label>
+                                    </div>
                                 </td>
                             </tr>
                             <tr>
@@ -679,6 +700,24 @@ class WP_Charity_Golf_Admin {
                                 <th scope="row"><label for="map_embed_url"><strong><?php esc_html_e('Google Maps Embed URL', 'shotgun-golf-pro'); ?></strong></label></th>
                                 <td>
                                     <input type="url" name="map_embed_url" id="map_embed_url" value="<?php echo esc_attr($map_url); ?>" class="large-text" placeholder="https://maps.google.com/maps?...">
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><label for="org_logo_url"><strong><?php esc_html_e('Organization / Tournament Logo', 'shotgun-golf-pro'); ?></strong></label></th>
+                                <td>
+                                    <div class="sgp-logo-uploader-wrap" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                        <input type="url" name="org_logo_url" id="org_logo_url" value="<?php echo esc_url($org_logo_url); ?>" class="regular-text sgp-logo-url-input" placeholder="https://example.org/wp-content/uploads/logo.png">
+                                        <button type="button" class="button button-secondary sgp-btn-upload-logo" onclick="if(window.sgpOpenLogoUploader) window.sgpOpenLogoUploader(this);">
+                                            <span class="dashicons dashicons-format-image" style="margin-top:3px;"></span> <?php esc_html_e('Upload / Select Logo', 'shotgun-golf-pro'); ?>
+                                        </button>
+                                        <button type="button" class="button sgp-btn-clear-logo" onclick="if(window.sgpClearLogoUploader) window.sgpClearLogoUploader(this);" style="<?php echo empty($org_logo_url) ? 'display:none;' : ''; ?>">
+                                            <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
+                                        </button>
+                                        <div class="sgp-logo-preview-box" style="<?php echo empty($org_logo_url) ? 'display:none;' : 'display:inline-flex;'; ?> align-items:center; justify-content:center; background:#0f172a; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1;">
+                                            <img src="<?php echo esc_url($org_logo_url); ?>" alt="" style="max-height:42px; max-width:160px; width:auto; height:auto; display:block;">
+                                        </div>
+                                    </div>
+                                    <p class="description"><?php esc_html_e('Displayed prominently on the Tournament Hero, Checkout Modal, Volunteer Kiosk, Captain Portal, and Official Emails.', 'shotgun-golf-pro'); ?></p>
                                 </td>
                             </tr>
                             <tr>
@@ -809,11 +848,12 @@ class WP_Charity_Golf_Admin {
         if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'golf_reset_packages' && check_admin_referer('golf_save_packages_nonce')) {
             if ($active_id && current_user_can('edit_post', $active_id)) {
                 delete_post_meta($active_id, '_golf_custom_packages');
-                echo '<div class="notice notice-info is-dismissible" style="margin-top:15px;"><p><strong>' . esc_html__('Reset Complete:', 'shotgun-golf-pro') . '</strong> ' . esc_html__('All packages and sponsorship tiers have been reset to factory defaults (Title $3,000, Gold $750, Silver $600, Bronze $500, Team $400, Individual $100).', 'shotgun-golf-pro') . '</p></div>';
+                delete_post_meta($active_id, '_golf_custom_addons');
+                echo '<div class="notice notice-info is-dismissible" style="margin-top:15px;"><p><strong>' . esc_html__('Reset Complete:', 'shotgun-golf-pro') . '</strong> ' . esc_html__('All packages, sponsorship tiers, and tournament add-ons have been reset to factory defaults.', 'shotgun-golf-pro') . '</p></div>';
             }
         }
 
-        // 2. Handle Saving Packages
+        // 2. Handle Saving Packages & Custom Add-Ons
         if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'golf_save_packages' && check_admin_referer('golf_save_packages_nonce')) {
             if ($active_id && current_user_can('edit_post', $active_id)) {
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Elements sanitized individually in loop below.
@@ -838,6 +878,7 @@ class WP_Charity_Golf_Admin {
                         $badge          = sanitize_text_field($item['badge'] ?? '');
                         $desc           = sanitize_textarea_field($item['description'] ?? '');
                         $is_sponsor     = !empty($item['is_sponsor']) ? true : false;
+                        $max_qty        = absint($item['max_qty'] ?? 0);
 
                         // Features list (one bullet per line)
                         $features = [];
@@ -863,13 +904,46 @@ class WP_Charity_Golf_Admin {
                             'description'    => $desc,
                             'features'       => $features,
                             'is_sponsor'     => $is_sponsor,
+                            'max_qty'        => $max_qty,
                         ];
                     }
                 }
 
+                // Save Custom Add-Ons & Perks
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Elements sanitized individually in loop below.
+                $raw_addons   = isset($_POST['addons']) && is_array($_POST['addons']) ? wp_unslash($_POST['addons']) : [];
+                $saved_addons = [];
+                if (is_array($raw_addons)) {
+                    foreach ($raw_addons as $a_item) {
+                        $a_title = sanitize_text_field($a_item['title'] ?? '');
+                        if (empty($a_title)) {
+                            continue;
+                        }
+                        $a_id = sanitize_key($a_item['id'] ?? '');
+                        if (empty($a_id)) {
+                            $a_id = 'addon_' . sanitize_key( str_replace( '-', '_', sanitize_title( $a_title ) ) );
+                        }
+                        $a_type   = in_array($a_item['type'] ?? 'counter', ['counter', 'checkbox'], true) ? $a_item['type'] : 'counter';
+                        $a_tracks = in_array($a_item['tracks'] ?? 'custom', ['custom', 'mulligans', 'raffles'], true) ? $a_item['tracks'] : 'custom';
+
+                        $saved_addons[] = [
+                            'id'             => $a_id,
+                            'title'          => $a_title,
+                            'description'    => sanitize_text_field($a_item['description'] ?? ''),
+                            'price'          => max(0.00, floatval($a_item['price'] ?? 0)),
+                            'type'           => $a_type,
+                            'max_qty'        => max(1, absint($a_item['max_qty'] ?? 16)),
+                            'tracks'         => $a_tracks,
+                            'units_credited' => max(1, absint($a_item['units_credited'] ?? 1)),
+                            'enabled'        => !empty($a_item['enabled']),
+                        ];
+                    }
+                }
+                update_post_meta($active_id, '_golf_custom_addons', $saved_addons);
+
                 if (!empty($saved_packages)) {
                     update_post_meta($active_id, '_golf_custom_packages', $saved_packages);
-                    echo '<div class="notice notice-success is-dismissible" style="margin-top:15px;"><p><strong>' . esc_html__('Success:', 'shotgun-golf-pro') . '</strong> ' . esc_html__('Tournament packages and sponsorship tiers updated successfully! Changes are live on the website immediately.', 'shotgun-golf-pro') . '</p></div>';
+                    echo '<div class="notice notice-success is-dismissible" style="margin-top:15px;"><p><strong>' . esc_html__('Success:', 'shotgun-golf-pro') . '</strong> ' . esc_html__('Tournament packages, sponsorship tiers, and custom add-ons updated successfully! Changes are live on the website immediately.', 'shotgun-golf-pro') . '</p></div>';
                 } else {
                     echo '<div class="notice notice-error is-dismissible" style="margin-top:15px;"><p>' . esc_html__('Error: Could not save an empty package set.', 'shotgun-golf-pro') . '</p></div>';
                 }
@@ -877,6 +951,7 @@ class WP_Charity_Golf_Admin {
         }
 
         $packages      = WP_Charity_Golf_CPT::get_event_packages($active_id);
+        $addons        = WP_Charity_Golf_CPT::get_event_addons($active_id);
         $is_customized = !empty(get_post_meta($active_id, '_golf_custom_packages', true));
         ?>
         <div class="wrap wp-golf-admin-wrap">
@@ -939,9 +1014,17 @@ class WP_Charity_Golf_Admin {
                                             <span class="badge badge-foursome" style="font-size:10px;"><?php esc_html_e('Player Entry', 'shotgun-golf-pro'); ?></span>
                                         <?php endif; ?>
                                     </div>
-                                    <button type="button" class="wp-golf-del-btn" onclick="if(confirm('<?php esc_html_e('Remove this package tier?', 'shotgun-golf-pro'); ?>')) { this.closest('.wp-golf-pkg-card').remove(); }">
-                                        <span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> <?php esc_html_e('Delete Tier', 'shotgun-golf-pro'); ?>
-                                    </button>
+                                    <div style="display:flex; align-items:center; gap:6px;">
+                                        <button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, 'up');" title="<?php esc_attr_e('Move Tier Up', 'shotgun-golf-pro'); ?>" style="min-height:28px; padding:0 8px; line-height:26px;">
+                                            <span class="dashicons dashicons-arrow-up-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>
+                                        </button>
+                                        <button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, 'down');" title="<?php esc_attr_e('Move Tier Down', 'shotgun-golf-pro'); ?>" style="min-height:28px; padding:0 8px; line-height:26px;">
+                                            <span class="dashicons dashicons-arrow-down-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>
+                                        </button>
+                                        <button type="button" class="wp-golf-del-btn" onclick="if(confirm('<?php esc_html_e('Remove this package tier?', 'shotgun-golf-pro'); ?>')) { this.closest('.wp-golf-pkg-card').remove(); if(window.sgpReindexBuilderLists) window.sgpReindexBuilderLists(); }">
+                                            <span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> <?php esc_html_e('Delete Tier', 'shotgun-golf-pro'); ?>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div class="wp-golf-pkg-grid-fields">
@@ -985,6 +1068,11 @@ class WP_Charity_Golf_Admin {
                                         <input type="number" min="0" name="packages[<?php echo (int) $pkg_index; ?>][raffle_tickets]" value="<?php echo esc_attr($pkg['raffle_tickets'] ?? 0); ?>">
                                     </div>
 
+                                    <div class="wp-golf-field-box">
+                                        <label><?php esc_html_e('Tier Spot Limit (0 = Unlimited)', 'shotgun-golf-pro'); ?></label>
+                                        <input type="number" min="0" max="500" name="packages[<?php echo (int) $pkg_index; ?>][max_qty]" value="<?php echo esc_attr($pkg['max_qty'] ?? 0); ?>" title="<?php esc_attr_e('Set a limit (e.g. 1 or 2 for Title Sponsor, 18 for Hole Sponsors) or 0 for unlimited', 'shotgun-golf-pro'); ?>">
+                                    </div>
+
                                     <div class="wp-golf-field-box wp-golf-field-full">
                                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-size:14px; font-weight:600; color:#123e25;">
                                             <input type="checkbox" name="packages[<?php echo (int) $pkg_index; ?>][is_sponsor]" value="1" <?php checked($is_spon); ?>>
@@ -1010,10 +1098,257 @@ class WP_Charity_Golf_Admin {
                     </div>
 
                     <!-- Add New Tier Button -->
-                    <div style="margin-bottom:20px;">
+                    <div style="margin-bottom:32px;">
                         <button type="button" class="button button-secondary" id="btnAddPackageTier">
                             <span class="dashicons dashicons-plus-alt" style="margin-top:3px;"></span> <?php esc_html_e('Add New Custom Package Tier', 'shotgun-golf-pro'); ?>
                         </button>
+                    </div>
+
+                    <!-- Custom Add-Ons, Contests & Perks Builder -->
+                    <div id="golfAddonsSection" style="background:#ffffff; border:1px solid #cbd5e1; border-top:4px solid #123e25; border-radius:10px; padding:20px 24px; margin-bottom:24px; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
+                            <div>
+                                <h2 style="margin:0; font-size:18px; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                                    <span class="dashicons dashicons-tickets-alt" style="color:#c99738;"></span>
+                                    <?php esc_html_e('Tournament Add-Ons, Contests & Perks Builder', 'shotgun-golf-pro'); ?>
+                                </h2>
+                                <p class="description" style="margin:4px 0 0;">
+                                    <?php esc_html_e('Configure standalone Perks & Add-Ons offered during checkout (e.g. Mulligans, 50/50 Raffles, Putting Contests, Mega Raffles, T-Shirts, or Extra Banquet Dinner Tickets).', 'shotgun-golf-pro'); ?>
+                                </p>
+                            </div>
+                            <button type="button" class="button button-secondary" id="btnAddCustomAddon" onclick="if(window.sgpAddCustomAddon) window.sgpAddCustomAddon();">
+                                <span class="dashicons dashicons-plus-alt" style="margin-top:3px;"></span> <?php esc_html_e('Add Custom Add-On / Contest', 'shotgun-golf-pro'); ?>
+                            </button>
+                        </div>
+
+                        <div id="golfAddonsList" class="wp-golf-pkg-list">
+                            <?php
+                            $addon_index = 0;
+                            foreach ($addons as $addon) :
+                                $a_id      = $addon['id'] ?? ('addon_' . $addon_index);
+                                $a_title   = $addon['title'] ?? '';
+                                $a_desc    = $addon['description'] ?? '';
+                                $a_price   = floatval($addon['price'] ?? 10.00);
+                                $a_type    = ($addon['type'] ?? 'counter') === 'checkbox' ? 'checkbox' : 'counter';
+                                $a_max     = absint($addon['max_qty'] ?? 16);
+                                $a_tracks  = $addon['tracks'] ?? 'custom';
+                                $a_units   = max(1, absint($addon['units_credited'] ?? 1));
+                                $a_enabled = !isset($addon['enabled']) || !empty($addon['enabled']);
+                                ?>
+                                <div class="wp-golf-pkg-card wp-golf-addon-card" data-addon-index="<?php echo (int) $addon_index; ?>" style="margin-bottom:14px; padding:16px;">
+                                    <div class="wp-golf-pkg-header" style="margin-bottom:12px; padding-bottom:10px;">
+                                        <div class="wp-golf-pkg-title-area">
+                                            <span class="dashicons dashicons-plus-alt2" style="color:#123e25; font-size:20px;"></span>
+                                            <h3 style="margin:0; font-size:15px;"><?php echo esc_html($a_title); ?></h3>
+                                            <span class="badge" style="background:#fef3c7; color:#78350f; border:1px solid #c99738; font-size:12px; font-weight:700;">$<?php echo esc_html(number_format($a_price, 2)); ?></span>
+                                            <label style="margin-left:10px; font-size:12px; font-weight:600; color:#123e25; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                                                <input type="checkbox" name="addons[<?php echo (int) $addon_index; ?>][enabled]" value="1" <?php checked($a_enabled, true); ?>>
+                                                <?php esc_html_e('Active in Checkout', 'shotgun-golf-pro'); ?>
+                                            </label>
+                                        </div>
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            <button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, 'up');" title="<?php esc_attr_e('Move Add-On Up', 'shotgun-golf-pro'); ?>" style="min-height:28px; padding:0 8px; line-height:26px;">
+                                                <span class="dashicons dashicons-arrow-up-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>
+                                            </button>
+                                            <button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, 'down');" title="<?php esc_attr_e('Move Add-On Down', 'shotgun-golf-pro'); ?>" style="min-height:28px; padding:0 8px; line-height:26px;">
+                                                <span class="dashicons dashicons-arrow-down-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>
+                                            </button>
+                                            <button type="button" class="wp-golf-del-btn" onclick="if(confirm('<?php esc_attr_e('Remove this add-on offering?', 'shotgun-golf-pro'); ?>')) { this.closest('.wp-golf-addon-card').remove(); if(window.sgpReindexBuilderLists) window.sgpReindexBuilderLists(); }">
+                                                <span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="wp-golf-pkg-grid-fields">
+                                        <div class="wp-golf-field-box">
+                                            <label><?php esc_html_e('Add-On ID / Slug', 'shotgun-golf-pro'); ?></label>
+                                            <input type="text" name="addons[<?php echo (int) $addon_index; ?>][id]" value="<?php echo esc_attr($a_id); ?>" required>
+                                        </div>
+
+                                        <div class="wp-golf-field-box" style="grid-column: span 2;">
+                                            <label><?php esc_html_e('Display Title', 'shotgun-golf-pro'); ?></label>
+                                            <input type="text" name="addons[<?php echo (int) $addon_index; ?>][title]" value="<?php echo esc_attr($a_title); ?>" placeholder="<?php esc_attr_e('e.g. Putting Contest Entry or Commemorative T-Shirt', 'shotgun-golf-pro'); ?>" required>
+                                        </div>
+
+                                        <div class="wp-golf-field-box">
+                                            <label><?php esc_html_e('Price ($ USD)', 'shotgun-golf-pro'); ?></label>
+                                            <input type="number" step="0.01" min="0" name="addons[<?php echo (int) $addon_index; ?>][price]" value="<?php echo esc_attr(number_format($a_price, 2, '.', '')); ?>" required>
+                                        </div>
+
+                                        <div class="wp-golf-field-box">
+                                            <label><?php esc_html_e('Selector Style', 'shotgun-golf-pro'); ?></label>
+                                            <select name="addons[<?php echo (int) $addon_index; ?>][type]">
+                                                <option value="counter" <?php selected($a_type, 'counter'); ?>><?php esc_html_e('Quantity Counter (- / +)', 'shotgun-golf-pro'); ?></option>
+                                                <option value="checkbox" <?php selected($a_type, 'checkbox'); ?>><?php esc_html_e('Single Opt-In Checkbox', 'shotgun-golf-pro'); ?></option>
+                                            </select>
+                                        </div>
+
+                                        <div class="wp-golf-field-box">
+                                            <label><?php esc_html_e('Max Quantity Limit', 'shotgun-golf-pro'); ?></label>
+                                            <input type="number" min="1" max="200" name="addons[<?php echo (int) $addon_index; ?>][max_qty]" value="<?php echo esc_attr($a_max); ?>">
+                                        </div>
+
+                                        <div class="wp-golf-field-box">
+                                            <label><?php esc_html_e('Check-In Ledger Credit', 'shotgun-golf-pro'); ?></label>
+                                            <select name="addons[<?php echo (int) $addon_index; ?>][tracks]">
+                                                <option value="custom" <?php selected($a_tracks, 'custom'); ?>><?php esc_html_e('Custom Item / Contest / Merch', 'shotgun-golf-pro'); ?></option>
+                                                <option value="mulligans" <?php selected($a_tracks, 'mulligans'); ?>><?php esc_html_e('Credits Mulligan Count', 'shotgun-golf-pro'); ?></option>
+                                                <option value="raffles" <?php selected($a_tracks, 'raffles'); ?>><?php esc_html_e('Credits Raffle Ticket Count', 'shotgun-golf-pro'); ?></option>
+                                            </select>
+                                        </div>
+
+                                        <div class="wp-golf-field-box">
+                                            <label><?php esc_html_e('Units Credited per Item', 'shotgun-golf-pro'); ?></label>
+                                            <input type="number" min="1" max="100" name="addons[<?php echo (int) $addon_index; ?>][units_credited]" value="<?php echo esc_attr($a_units); ?>" title="<?php esc_attr_e('e.g. 5 if 1 pack = 5 raffle tickets', 'shotgun-golf-pro'); ?>">
+                                        </div>
+
+                                        <div class="wp-golf-field-box wp-golf-field-full">
+                                            <label><?php esc_html_e('Subtitle / Description (Displayed below title in checkout modal)', 'shotgun-golf-pro'); ?></label>
+                                            <input type="text" name="addons[<?php echo (int) $addon_index; ?>][description]" value="<?php echo esc_attr($a_desc); ?>" placeholder="<?php esc_attr_e('e.g. $25 entry fee. Winner takes home $1,000 cash prize!', 'shotgun-golf-pro'); ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                                <?php
+                                $addon_index++;
+                            endforeach;
+                            ?>
+                        </div>
+                        <script>
+                        window.sgpReindexBuilderLists = function () {
+                            var pkgList = document.getElementById('golfPkgList');
+                            if (pkgList) {
+                                var pkgCards = pkgList.querySelectorAll('.wp-golf-pkg-card');
+                                pkgCards.forEach(function (card, idx) {
+                                    card.setAttribute('data-index', idx);
+                                    card.querySelectorAll('input, select, textarea').forEach(function (el) {
+                                        var nm = el.getAttribute('name');
+                                        if (nm && nm.indexOf('packages[') === 0) {
+                                            el.setAttribute('name', nm.replace(/^packages\[\d+\]/, 'packages[' + idx + ']'));
+                                        }
+                                    });
+                                });
+                            }
+                            var addonsList = document.getElementById('golfAddonsList');
+                            if (addonsList) {
+                                var addonCards = addonsList.querySelectorAll('.wp-golf-addon-card');
+                                addonCards.forEach(function (card, idx) {
+                                    card.setAttribute('data-addon-index', idx);
+                                    card.querySelectorAll('input, select, textarea').forEach(function (el) {
+                                        var nm = el.getAttribute('name');
+                                        if (nm && nm.indexOf('addons[') === 0) {
+                                            el.setAttribute('name', nm.replace(/^addons\[\d+\]/, 'addons[' + idx + ']'));
+                                        }
+                                    });
+                                });
+                            }
+                        };
+
+                        window.sgpMoveCard = function (btn, dir) {
+                            var card = btn.closest('.wp-golf-pkg-card');
+                            if (!card || !card.parentNode) return;
+                            var parent = card.parentNode;
+                            if (dir === 'up' && card.previousElementSibling) {
+                                parent.insertBefore(card, card.previousElementSibling);
+                            } else if (dir === 'down' && card.nextElementSibling) {
+                                parent.insertBefore(card.nextElementSibling, card);
+                            } else {
+                                return;
+                            }
+                            window.sgpReindexBuilderLists();
+                            card.style.transition = 'box-shadow 0.25s ease, border-color 0.25s ease';
+                            card.style.borderColor = '#c99738';
+                            card.style.boxShadow = '0 0 0 3px rgba(201,151,56,0.22)';
+                            setTimeout(function () {
+                                card.style.borderColor = '';
+                                card.style.boxShadow = '';
+                            }, 500);
+                        };
+
+                        window.sgpAddCustomAddon = function () {
+                            var addonsList = document.getElementById('golfAddonsList');
+                            if (!addonsList) return;
+                            var existingCards = addonsList.querySelectorAll('.wp-golf-addon-card');
+                            var maxIdx = 0;
+                            existingCards.forEach(function (el) {
+                                var idx = parseInt(el.getAttribute('data-addon-index') || '0', 10);
+                                if (idx >= maxIdx) maxIdx = idx + 1;
+                            });
+                            var nextAddonIndex = Math.max(existingCards.length + 1, maxIdx);
+                            var newAddonKey = 'addon_' + Date.now().toString(36);
+                            var card = document.createElement('div');
+                            card.className = 'wp-golf-pkg-card wp-golf-addon-card';
+                            card.setAttribute('data-addon-index', nextAddonIndex);
+                            card.style.marginBottom = '14px';
+                            card.style.padding = '16px';
+                            card.innerHTML = '' +
+                                '<div class="wp-golf-pkg-header" style="margin-bottom:12px; padding-bottom:10px;">' +
+                                    '<div class="wp-golf-pkg-title-area">' +
+                                        '<span class="dashicons dashicons-plus-alt2" style="color:#123e25; font-size:20px;"></span>' +
+                                        '<h3 style="margin:0; font-size:15px;">New Custom Add-On</h3>' +
+                                        '<span class="badge" style="background:#fef3c7; color:#78350f; border:1px solid #c99738; font-size:12px; font-weight:700;">$25.00</span>' +
+                                        '<label style="margin-left:10px; font-size:12px; font-weight:600; color:#123e25; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">' +
+                                            '<input type="checkbox" name="addons[' + nextAddonIndex + '][enabled]" value="1" checked>' +
+                                            'Active in Checkout' +
+                                        '</label>' +
+                                    '</div>' +
+                                    '<div style="display:flex; align-items:center; gap:6px;">' +
+                                        '<button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, \'up\');" title="Move Add-On Up" style="min-height:28px; padding:0 8px; line-height:26px;">' +
+                                            '<span class="dashicons dashicons-arrow-up-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>' +
+                                        '</button>' +
+                                        '<button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, \'down\');" title="Move Add-On Down" style="min-height:28px; padding:0 8px; line-height:26px;">' +
+                                            '<span class="dashicons dashicons-arrow-down-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>' +
+                                        '</button>' +
+                                        '<button type="button" class="wp-golf-del-btn" onclick="this.closest(\'.wp-golf-addon-card\').remove(); if(window.sgpReindexBuilderLists) window.sgpReindexBuilderLists();">' +
+                                            '<span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> Remove' +
+                                        '</button>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<div class="wp-golf-pkg-grid-fields">' +
+                                    '<div class="wp-golf-field-box">' +
+                                        '<label>Add-On ID / Slug</label>' +
+                                        '<input type="text" name="addons[' + nextAddonIndex + '][id]" value="' + newAddonKey + '" required>' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box" style="grid-column: span 2;">' +
+                                        '<label>Display Title</label>' +
+                                        '<input type="text" name="addons[' + nextAddonIndex + '][title]" value="Putting Contest Entry" required>' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box">' +
+                                        '<label>Price ($ USD)</label>' +
+                                        '<input type="number" step="0.01" min="0" name="addons[' + nextAddonIndex + '][price]" value="25.00" required>' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box">' +
+                                        '<label>Selector Style</label>' +
+                                        '<select name="addons[' + nextAddonIndex + '][type]">' +
+                                            '<option value="counter" selected>Quantity Counter (- / +)</option>' +
+                                            '<option value="checkbox">Single Opt-In Checkbox</option>' +
+                                        '</select>' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box">' +
+                                        '<label>Max Quantity Limit</label>' +
+                                        '<input type="number" min="1" max="200" name="addons[' + nextAddonIndex + '][max_qty]" value="10">' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box">' +
+                                        '<label>Check-In Ledger Credit</label>' +
+                                        '<select name="addons[' + nextAddonIndex + '][tracks]">' +
+                                            '<option value="custom" selected>Custom Item / Contest / Merch</option>' +
+                                            '<option value="mulligans">Credits Mulligan Count</option>' +
+                                            '<option value="raffles">Credits Raffle Ticket Count</option>' +
+                                        '</select>' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box">' +
+                                        '<label>Units Credited per Item</label>' +
+                                        '<input type="number" min="1" max="100" name="addons[' + nextAddonIndex + '][units_credited]" value="1">' +
+                                    '</div>' +
+                                    '<div class="wp-golf-field-box wp-golf-field-full">' +
+                                        '<label>Subtitle / Description (Displayed below title in checkout modal)</label>' +
+                                        '<input type="text" name="addons[' + nextAddonIndex + '][description]" value="$25 entry fee per golfer. Winner takes home the prize pot!">' +
+                                    '</div>' +
+                                '</div>';
+                            addonsList.appendChild(card);
+                            window.sgpReindexBuilderLists();
+                            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        };
+                        </script>
                     </div>
 
                     <!-- Bottom Actions Bar -->
@@ -2323,10 +2658,22 @@ class WP_Charity_Golf_Admin {
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row"><?php esc_html_e('Organization Logo URL (for Emails)', 'shotgun-golf-pro'); ?></th>
+                        <th scope="row"><?php esc_html_e('Organization Logo (Hero, Kiosk, Modal &amp; Emails)', 'shotgun-golf-pro'); ?></th>
                         <td>
-                            <input type="url" name="shotgun_pro_golf_settings[email_logo_url]" value="<?php echo esc_url($settings['email_logo_url'] ?? ''); ?>" class="large-text" placeholder="https://example.org/wp-content/uploads/logo.png">
-                            <p class="description"><?php esc_html_e('Optional logo displayed at the top of official tax receipts and tournament emails. If blank, the organization legal name is displayed.', 'shotgun-golf-pro'); ?></p>
+                            <?php $global_logo_url = $settings['email_logo_url'] ?? ''; ?>
+                            <div class="sgp-logo-uploader-wrap" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <input type="url" name="shotgun_pro_golf_settings[email_logo_url]" id="settings_email_logo_url" value="<?php echo esc_url($global_logo_url); ?>" class="regular-text sgp-logo-url-input" placeholder="https://example.org/wp-content/uploads/logo.png">
+                                <button type="button" class="button button-secondary sgp-btn-upload-logo" onclick="if(window.sgpOpenLogoUploader) window.sgpOpenLogoUploader(this);">
+                                    <span class="dashicons dashicons-format-image" style="margin-top:3px;"></span> <?php esc_html_e('Upload / Select Logo', 'shotgun-golf-pro'); ?>
+                                </button>
+                                <button type="button" class="button sgp-btn-clear-logo" onclick="if(window.sgpClearLogoUploader) window.sgpClearLogoUploader(this);" style="<?php echo empty($global_logo_url) ? 'display:none;' : ''; ?>">
+                                    <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
+                                </button>
+                                <div class="sgp-logo-preview-box" style="<?php echo empty($global_logo_url) ? 'display:none;' : 'display:inline-flex;'; ?> align-items:center; justify-content:center; background:#0f172a; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1;">
+                                    <img src="<?php echo esc_url($global_logo_url); ?>" alt="" style="max-height:42px; max-width:160px; width:auto; height:auto; display:block;">
+                                </div>
+                            </div>
+                            <p class="description"><?php esc_html_e('Default organization crest/logo displayed on the Tournament Hero, Checkout Modal, Volunteer Kiosk, Captain Portal, and Official Emails.', 'shotgun-golf-pro'); ?></p>
                         </td>
                     </tr>
                     <tr>

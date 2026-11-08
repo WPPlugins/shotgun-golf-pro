@@ -61,8 +61,8 @@ class WP_Charity_Golf_Email {
         // Resolve Organization Branding
         $org_name = !empty($args['org_name'])
             ? sanitize_text_field($args['org_name'])
-            : (!empty($settings['tax_org_name']) ? $settings['tax_org_name'] : get_bloginfo('name'));
-        $org_logo = !empty($settings['email_logo_url']) ? esc_url($settings['email_logo_url']) : '';
+            : WP_Charity_Golf_CPT::get_organization_name($event_id);
+        $org_logo = WP_Charity_Golf_CPT::get_organization_logo($event_id);
 
         // Resolve Event Metadata
         $event_title = !empty($args['event_title']) ? $args['event_title'] : '';

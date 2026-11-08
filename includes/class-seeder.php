@@ -140,6 +140,7 @@ class WP_Charity_Golf_Seeder {
         update_post_meta($event_id, '_golf_player_cap', 144);
         update_post_meta($event_id, '_golf_primary_color', '#123e25');
         update_post_meta($event_id, '_golf_accent_color', '#c99738');
+        update_post_meta($event_id, '_golf_org_logo_url', SHOTGUN_PRO_GOLF_URL . 'assets/images/demo-foundation-crest.svg');
         update_post_meta($event_id, '_golf_enable_mulligan_upsell', true);
         update_post_meta($event_id, '_golf_upsell_title', 'Mulligan & Raffle Super Pack');
         update_post_meta($event_id, '_golf_upsell_price', 50.00);
@@ -171,6 +172,7 @@ class WP_Charity_Golf_Seeder {
                     'VIP Cart Staging & Opening Remarks',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 2,
             ],
             'gold' => [
                 'id'             => 'gold',
@@ -189,6 +191,7 @@ class WP_Charity_Golf_Seeder {
                     '4 Mulligans & 2 Raffle Tickets',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 8,
             ],
             'hole' => [
                 'id'             => 'hole',
@@ -206,6 +209,7 @@ class WP_Charity_Golf_Seeder {
                     '100% Tax Deductible Contribution',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 18,
             ],
             'foursome' => [
                 'id'             => 'foursome',
@@ -223,6 +227,7 @@ class WP_Charity_Golf_Seeder {
                     'Awards Luncheon & Banquet Entry',
                 ],
                 'is_sponsor'     => false,
+                'max_qty'        => 0,
             ],
             'individual' => [
                 'id'             => 'individual',
@@ -240,6 +245,7 @@ class WP_Charity_Golf_Seeder {
                     'Awards Luncheon Included',
                 ],
                 'is_sponsor'     => false,
+                'max_qty'        => 0,
             ],
             'super_ticket' => [
                 'id'             => 'super_ticket',
@@ -257,10 +263,59 @@ class WP_Charity_Golf_Seeder {
                     'Contest Hole Eligibility',
                 ],
                 'is_sponsor'     => false,
+                'max_qty'        => 0,
             ],
         ];
 
         update_post_meta($event_id, '_golf_custom_packages', $packages);
+
+        $demo_addons = [
+            [
+                'id'             => 'extra_mulligans',
+                'title'          => 'Extra Mulligans',
+                'description'    => '$10 each (Limit 2 per golfer). Perfect for do-overs off the tee!',
+                'price'          => 10.00,
+                'type'           => 'counter',
+                'max_qty'        => 16,
+                'tracks'         => 'mulligans',
+                'units_credited' => 1,
+                'enabled'        => true,
+            ],
+            [
+                'id'             => 'extra_raffles',
+                'title'          => '50/50 Raffle Ticket Pack',
+                'description'    => '$20 per pack of 5 entries. Half the pot goes to foundation scholarships!',
+                'price'          => 20.00,
+                'type'           => 'counter',
+                'max_qty'        => 20,
+                'tracks'         => 'raffles',
+                'units_credited' => 5,
+                'enabled'        => true,
+            ],
+            [
+                'id'             => 'putting_contest',
+                'title'          => 'Putting Contest Entry',
+                'description'    => '$25 entry fee per golfer. Sink a 50-foot putt to win $1,000!',
+                'price'          => 25.00,
+                'type'           => 'counter',
+                'max_qty'        => 8,
+                'tracks'         => 'custom',
+                'units_credited' => 1,
+                'enabled'        => true,
+            ],
+            [
+                'id'             => 'banquet_dinner_guest',
+                'title'          => 'Additional Banquet Dinner Guest Ticket',
+                'description'    => 'Bring a spouse or guest to the post-round awards banquet & dinner.',
+                'price'          => 45.00,
+                'type'           => 'counter',
+                'max_qty'        => 10,
+                'tracks'         => 'custom',
+                'units_credited' => 1,
+                'enabled'        => true,
+            ],
+        ];
+        update_post_meta($event_id, '_golf_custom_addons', $demo_addons);
 
         return $event_id;
     }
@@ -352,6 +407,7 @@ class WP_Charity_Golf_Seeder {
         $settings = get_option('shotgun_pro_golf_settings', []);
 
         $settings['tax_org_name']         = 'Riverside Scholars Foundation';
+        $settings['email_logo_url']       = SHOTGUN_PRO_GOLF_URL . 'assets/images/demo-foundation-crest.svg';
         $settings['tax_ein']              = '00-0000000';
         $settings['tax_fmv_per_golfer']   = 50.00;
         $settings['tax_disclosure_notes'] = 'In accordance with IRS Section 170(f)(8), no goods or services were provided in exchange for this contribution other than those specified above. Retain this receipt for your income tax records.';

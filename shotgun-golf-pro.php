@@ -4,7 +4,7 @@
  * Plugin Name: Shotgun Golf Pro — Tournament Command Center & Operations Kiosk
  * Plugin URI: https://shotgungolfpro.com
  * Description: Turnkey charity golf outings, tiered sponsorships with bundled foursomes, individual & team registration, volunteer tablet check-in kiosk, pro shop manifests, and post-event scoring. From registration to the 18th hole.
- * Version: 2.7.0
+ * Version: 2.8.0
  * Author: Shotgun Golf Pro
  * Text Domain: shotgun-golf-pro
  * License: GPLv2 or later
@@ -61,7 +61,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
             do_action( 'shotgun_pro_fs_loaded' );
         }
     }
-    define( 'SHOTGUN_PRO_VERSION', '2.7.0' );
+    define( 'SHOTGUN_PRO_VERSION', '2.8.0' );
     define( 'SHOTGUN_PRO_GOLF_VERSION', SHOTGUN_PRO_VERSION );
     define( 'SHOTGUN_PRO_GOLF_FILE', __FILE__ );
     define( 'SHOTGUN_PRO_GOLF_PATH', plugin_dir_path( __FILE__ ) );
@@ -145,11 +145,13 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
                 [],
                 SHOTGUN_PRO_GOLF_VERSION
             );
+            $fe_css_ver = SHOTGUN_PRO_GOLF_VERSION . '.' . (string) filemtime( SHOTGUN_PRO_GOLF_PATH . 'assets/css/frontend.css' );
+            $fe_js_ver = SHOTGUN_PRO_GOLF_VERSION . '.' . (string) filemtime( SHOTGUN_PRO_GOLF_PATH . 'assets/js/frontend.js' );
             wp_register_style(
                 'shotgun-golf-pro-frontend',
                 SHOTGUN_PRO_GOLF_URL . 'assets/css/frontend.css',
                 ['shotgun-pro-fonts'],
-                SHOTGUN_PRO_GOLF_VERSION
+                $fe_css_ver
             );
             // Stripe script registration moved to conditional block below
             $settings = get_option( 'shotgun_pro_golf_settings', [] );
@@ -188,7 +190,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
                 'shotgun-golf-pro-frontend',
                 SHOTGUN_PRO_GOLF_URL . 'assets/js/frontend.js',
                 $frontend_deps,
-                SHOTGUN_PRO_GOLF_VERSION,
+                $fe_js_ver,
                 true
             );
             $stripe_pk = ( $can_online_pay ? ( !empty( $settings['test_mode'] ) ? $settings['stripe_test_pk'] ?? '' : $settings['stripe_live_pk'] ?? '' ) : '' );
@@ -200,6 +202,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
             $waiver_config = WP_Charity_Golf_CPT::get_event_waiver_config( $active_event_id );
             $apparel_config = WP_Charity_Golf_CPT::get_event_apparel_config( $active_event_id );
             $dietary_config = WP_Charity_Golf_CPT::get_event_dietary_config( $active_event_id );
+            $addons_config = WP_Charity_Golf_CPT::get_event_addons( $active_event_id );
             $localize_data = [
                 'ajax_url'                   => admin_url( 'admin-ajax.php' ),
                 'rest_url'                   => esc_url_raw( rest_url( 'golf/v1/' ) ),
@@ -225,6 +228,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
                 'waiver'                     => $waiver_config,
                 'apparel'                    => $apparel_config,
                 'dietary'                    => $dietary_config,
+                'addons'                     => $addons_config,
             ];
             wp_localize_script( 'shotgun-golf-pro-frontend', 'shotgun_pro_data', $localize_data );
             // Alias handle for Shotgun Golf Pro
@@ -232,13 +236,13 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
                 'shotgun-pro-frontend',
                 SHOTGUN_PRO_GOLF_URL . 'assets/css/frontend.css',
                 ['shotgun-pro-fonts'],
-                SHOTGUN_PRO_GOLF_VERSION
+                $fe_css_ver
             );
             wp_register_script(
                 'shotgun-pro-frontend',
                 SHOTGUN_PRO_GOLF_URL . 'assets/js/frontend.js',
                 $frontend_deps,
-                SHOTGUN_PRO_GOLF_VERSION,
+                $fe_js_ver,
                 true
             );
             wp_localize_script( 'shotgun-pro-frontend', 'shotgun_pro_data', $localize_data );
@@ -251,13 +255,12 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
         }
 
         public function enqueue_admin_assets( string $hook ) : void {
-            if ( strpos( $hook, 'shotgun-pro' ) !== false || strpos( $hook, 'shotgun-golf-pro' ) !== false || strpos( $hook, 'golf' ) !== false ) {
-                wp_enqueue_style(
-                    'shotgun-golf-pro-fonts',
-                    SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css',
-                    [],
-                    SHOTGUN_PRO_GOLF_VERSION
-                );
+            $screen = ( function_exists( 'get_current_screen' ) ? get_current_screen() : null );
+            $post_type = ( $screen ? $screen->post_type : '' );
+            if ( strpos( $hook, 'shotgun-pro' ) !== false || strpos( $hook, 'shotgun-golf-pro' ) !== false || strpos( $hook, 'golf' ) !== false || in_array( $post_type, ['golf_event', 'golf_registration', 'golf_sponsor'], true ) ) {
+                wp_enqueue_media();
+                $admin_css_ver = SHOTGUN_PRO_GOLF_VERSION . '.' . (string) filemtime( SHOTGUN_PRO_GOLF_PATH . 'assets/css/admin.css' );
+                $admin_js_ver = SHOTGUN_PRO_GOLF_VERSION . '.' . (string) filemtime( SHOTGUN_PRO_GOLF_PATH . 'assets/js/admin.js' );
                 wp_enqueue_style(
                     'shotgun-pro-fonts',
                     SHOTGUN_PRO_GOLF_URL . 'assets/css/fonts.css',
@@ -265,36 +268,22 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
                     SHOTGUN_PRO_GOLF_VERSION
                 );
                 wp_enqueue_style(
-                    'shotgun-pro-admin',
-                    SHOTGUN_PRO_GOLF_URL . 'assets/css/admin.css',
-                    ['shotgun-pro-fonts'],
-                    SHOTGUN_PRO_GOLF_VERSION
-                );
-                wp_enqueue_style(
                     'shotgun-golf-pro-admin',
                     SHOTGUN_PRO_GOLF_URL . 'assets/css/admin.css',
                     ['shotgun-pro-fonts'],
-                    SHOTGUN_PRO_GOLF_VERSION
-                );
-                wp_enqueue_script(
-                    'shotgun-pro-admin',
-                    SHOTGUN_PRO_GOLF_URL . 'assets/js/admin.js',
-                    ['jquery'],
-                    SHOTGUN_PRO_GOLF_VERSION,
-                    true
+                    $admin_css_ver
                 );
                 wp_enqueue_script(
                     'shotgun-golf-pro-admin',
                     SHOTGUN_PRO_GOLF_URL . 'assets/js/admin.js',
                     ['jquery'],
-                    SHOTGUN_PRO_GOLF_VERSION,
+                    $admin_js_ver,
                     true
                 );
                 $admin_data = [
                     'ajax_url' => admin_url( 'admin-ajax.php' ),
                     'nonce'    => wp_create_nonce( 'wp_golf_admin_nonce' ),
                 ];
-                wp_localize_script( 'shotgun-pro-admin', 'shotgun_pro_admin', $admin_data );
                 wp_localize_script( 'shotgun-golf-pro-admin', 'shotgun_pro_admin', $admin_data );
             }
         }

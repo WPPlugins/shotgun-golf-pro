@@ -3,7 +3,7 @@ Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.7.0
+Stable tag: 2.8.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -95,6 +95,14 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 7. **Clubhouse Manifest Exports:** 1-click CSV reports for the golf pro shop, cart scorecards, and sign printer.
 
 == Changelog ==
+
+= 2.8.0 =
+* Major Feature: Dynamic Custom Add-Ons, Contests & Perks Builder: Create unlimited standalone checkout add-ons (Mulligans, 50/50 Raffles, Putting Contests, Extra Banquet Dinner Tickets, T-Shirts) with quantity counters, opt-in checkboxes, maximum quantity caps, check-in ledger tracking, and post-checkout 1-click 501(c)(3) PDF tax receipt downloads.
+* Reordering Controls: Added intuitive Move Up (↑) and Move Down (↓) buttons with real-time DOM re-indexing for Package Tiers and Custom Add-Ons in the Packages & Pricing builder.
+* Registration Cutoff & Status Enforcement: Added automated registration cutoff enforcement based on the roster deadline or event status (Completed / Closed), rendering on-brand notice banners and disabled button states across the frontend grid and securing Stripe, PayPal, and Check checkout REST endpoints.
+* Per-Package Sponsorship Inventory Limits: Added customizable spot limits (max_qty) per package/sponsorship tier with dynamic scarcity badges ("Only 1 Spot Remaining", "All Sponsorship Spots Claimed") and server-side sold-out protections.
+* Organization & Tournament Logo Uploader: "Upload Once, Brand Everywhere" integration with 1-click WordPress Media Library uploader and live preview across Command Center, CPT Editor, and Settings, seamlessly branding the Public Tournament Hero, Registration Checkout Modal, Volunteer Tablet Kiosk, Captain Portal, and all 7 HTML emails.
+* UI & Accessibility Enhancements: High-contrast modal back buttons (11.9:1 ratio), dynamic wizard step indicators for non-player sponsors, and tabular numeric spacing for stable, jitter-free countdown timers with ample padding for 3-digit days.
 
 = 2.7.0 =
 * Tiered Architecture & Freemius Preprocessor Integration: Configured official Freemius preprocessor directives (`__premium_only` and `@fs_premium_only`) to deliver a 100% WordPress.org Guideline 5 & 6 compliant Free Starter build alongside the full commercial Pro distribution.
@@ -188,6 +196,9 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.8.0 =
+Major feature release adding the Dynamic Custom Add-Ons & Contests Builder, Package & Add-On Reordering Controls, Registration Deadline & Status Enforcement, Sponsorship Spot Limits (max_qty), and the Organization Logo Uploader across Hero, Kiosk, Modal, and Emails.
 
 = 2.7.0 =
 Updates Freemius Free Starter and Pro tier architecture, adds Pro gating for automated PDF 1.4 tax receipt attachments, and synchronizes WordPress.org and Freemius release pipelines.

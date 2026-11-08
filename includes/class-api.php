@@ -347,8 +347,25 @@ class WP_Charity_Golf_API {
             ], 400);
         }
         $package = $packages[$pkg_id];
-        // Capacity check: Only enforce player limits for packages that include golfer spots
+        $reg_closed = WP_Charity_Golf_CPT::is_registration_closed( $event_id );
+        if ( !empty( $reg_closed['closed'] ) ) {
+            return new WP_REST_Response([
+                'error' => $reg_closed['reason'],
+            ], 400);
+        }
+        // Capacity & Tier Inventory check
         $stats = WP_Charity_Golf_CPT::get_event_stats( $event_id );
+        $pkg_max = absint( $package['max_qty'] ?? 0 );
+        $pkg_taken = absint( $stats['package_counts'][$pkg_id] ?? 0 );
+        if ( $pkg_max > 0 && $pkg_taken >= $pkg_max ) {
+            return new WP_REST_Response([
+                'error' => sprintf( 
+                    /* translators: %s: package or sponsorship tier name */
+                    esc_html__( 'Sorry, all available spots for %s have been claimed.', 'shotgun-golf-pro' ),
+                    $package['name']
+                 ),
+            ], 400);
+        }
         $pkg_players = (int) ($package['players'] ?? 0);
         if ( $pkg_players > 0 ) {
             $avail = (int) $stats['available_slots'];
@@ -371,8 +388,11 @@ class WP_Charity_Golf_API {
         $payment_method = sanitize_key( $data['payment_method'] ?? 'stripe' );
         $stripe_intent_id = sanitize_text_field( $data['stripe_intent_id'] ?? '' );
         $paypal_order_id = sanitize_text_field( $data['paypal_order_id'] ?? '' );
-        $extra_mulligans = max( 0, absint( $data['extra_mulligans'] ?? 0 ) );
-        $extra_raffles = max( 0, absint( $data['extra_raffles'] ?? 0 ) );
+        $addons_summary = WP_Charity_Golf_CPT::calculate_addons_summary( $event_id, $data );
+        $extra_mulligans = $addons_summary['extra_mulligans'];
+        $extra_raffles = $addons_summary['extra_raffles'];
+        $addons_total = $addons_summary['total_cost'];
+        $purchased_addons = $addons_summary['items'];
         // Liability Waiver verification
         $waiver_config = WP_Charity_Golf_CPT::get_event_waiver_config( $event_id );
         if ( !empty( $waiver_config['required'] ) && empty( $data['liability_waiver'] ) ) {
@@ -404,7 +424,7 @@ class WP_Charity_Golf_API {
         }
         $apparel_total = $paid_shirts * floatval( $apparel_config['price'] );
         // Calculate amount paid or due with optional donor fee offset
-        $base_total = (float) $package['price'] + $upsell_price + $apparel_total + $extra_mulligans * 10.0 + $extra_raffles * 20.0;
+        $base_total = (float) $package['price'] + $upsell_price + $apparel_total + $addons_total;
         $settings = get_option( 'shotgun_pro_golf_settings', [] );
         $fee_offset_enabled = !isset( $settings['enable_fee_offset'] ) || !empty( $settings['enable_fee_offset'] );
         $is_online_payment = in_array( $payment_method, ['stripe', 'paypal'], true );
@@ -565,6 +585,7 @@ class WP_Charity_Golf_API {
         update_post_meta( $reg_id, '_golf_upsell_price', $upsell_price );
         update_post_meta( $reg_id, '_golf_apparel_purchased', $paid_shirts );
         update_post_meta( $reg_id, '_golf_apparel_total', $apparel_total );
+        update_post_meta( $reg_id, '_golf_addons_purchased', $purchased_addons );
         update_post_meta( $reg_id, '_golf_waiver_agreed', ( !empty( $data['liability_waiver'] ) ? 1 : 0 ) );
         if ( !empty( $data['liability_waiver'] ) ) {
             update_post_meta( $reg_id, '_golf_waiver_timestamp', current_time( 'mysql' ) );
@@ -624,6 +645,7 @@ class WP_Charity_Golf_API {
             'sponsor_id'         => $sponsor_id,
             'token'              => $token,
             'magic_link'         => $magic_link,
+            'pdf_receipt_url'    => ( class_exists( 'WP_Charity_Golf_PDF_Receipt' ) && Shotgun_Pro_Gate::can_use_pdf_receipts() ? WP_Charity_Golf_PDF_Receipt::get_pdf_download_url( $reg_id, $token ) : '' ),
             'tax_substantiation' => $tax,
             'payment_status'     => $payment_status,
             'payment_method'     => $payment_method,
@@ -825,6 +847,33 @@ class WP_Charity_Golf_API {
                  ),
                 'amount'    => $upsell_price,
                 'highlight' => true,
+            ];
+        }
+        $purchased_addons = get_post_meta( $reg_id, '_golf_addons_purchased', true );
+        if ( !empty( $purchased_addons ) && is_array( $purchased_addons ) ) {
+            foreach ( $purchased_addons as $pa ) {
+                $pa_qty = max( 1, absint( $pa['qty'] ?? 1 ) );
+                $pa_title = sanitize_text_field( $pa['title'] ?? '' );
+                $pa_sub = floatval( $pa['subtotal'] ?? 0 );
+                if ( $pa_title && $pa_sub > 0 ) {
+                    $items[] = [
+                        'title'     => $pa_qty . 'x ' . $pa_title,
+                        'subtitle'  => __( 'Tournament Perk / Add-On', 'shotgun-golf-pro' ),
+                        'amount'    => $pa_sub,
+                        'highlight' => false,
+                    ];
+                }
+            }
+        }
+        $apparel_qty = absint( get_post_meta( $reg_id, '_golf_apparel_purchased', true ) );
+        $apparel_total = floatval( get_post_meta( $reg_id, '_golf_apparel_total', true ) );
+        if ( $apparel_qty > 0 && $apparel_total > 0 ) {
+            $apparel_cfg = WP_Charity_Golf_CPT::get_event_apparel_config( $event_id );
+            $items[] = [
+                'title'     => $apparel_qty . 'x ' . ($apparel_cfg['title'] ?? __( 'Official Tournament Polo', 'shotgun-golf-pro' )),
+                'subtitle'  => __( 'Tournament Apparel Add-On', 'shotgun-golf-pro' ),
+                'amount'    => $apparel_total,
+                'highlight' => false,
             ];
         }
         if ( $fee_amount > 0 ) {

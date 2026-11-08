@@ -121,6 +121,21 @@ class WP_Charity_Golf_CPT {
                 'sanitize_callback' => 'sanitize_text_field',
                 'show_in_rest'      => true,
             ],
+            '_golf_close_reg_at_deadline' => [
+                'type'              => 'boolean',
+                'description'       => __('Automatically close new online registrations when the roster deadline passes', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'rest_sanitize_boolean',
+                'show_in_rest'      => true,
+                'default'           => true,
+            ],
+            '_golf_org_logo_url' => [
+                'type'              => 'string',
+                'description'       => __('Organization or tournament crest/logo URL displayed on hero, modal, kiosk, and emails', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'esc_url_raw',
+                'show_in_rest'      => true,
+            ],
             '_golf_player_cap' => [
                 'type'              => 'integer',
                 'description'       => __('Maximum player capacity for the tournament', 'shotgun-golf-pro'),
@@ -172,6 +187,20 @@ class WP_Charity_Golf_CPT {
                     'schema' => [
                         'type'                 => 'object',
                         'additionalProperties' => true,
+                    ],
+                ],
+            ],
+            '_golf_custom_addons' => [
+                'type'              => 'array',
+                'description'       => __('Custom tournament add-ons, contests, and perks configuration', 'shotgun-golf-pro'),
+                'single'            => true,
+                'show_in_rest'      => [
+                    'schema' => [
+                        'type'  => 'array',
+                        'items' => [
+                            'type'                 => 'object',
+                            'additionalProperties' => true,
+                        ],
                     ],
                 ],
             ],
@@ -531,6 +560,20 @@ class WP_Charity_Golf_CPT {
                 'show_in_rest'      => true,
                 'default'           => 0.0,
             ],
+            '_golf_addons_purchased' => [
+                'type'              => 'array',
+                'description'       => __('Itemized list of custom add-ons purchased during registration', 'shotgun-golf-pro'),
+                'single'            => true,
+                'show_in_rest'      => [
+                    'schema' => [
+                        'type'  => 'array',
+                        'items' => [
+                            'type'                 => 'object',
+                            'additionalProperties' => true,
+                        ],
+                    ],
+                ],
+            ],
             '_golf_starting_hole' => [
                 'type'              => 'string',
                 'description'       => __('Assigned starting hole (e.g. 1A, 18B)', 'shotgun-golf-pro'),
@@ -698,6 +741,7 @@ class WP_Charity_Golf_CPT {
                     'Reserved VIP Cart Staging',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 2,
             ],
             'gold' => [
                 'id'             => 'gold',
@@ -717,6 +761,7 @@ class WP_Charity_Golf_CPT {
                     '4 Raffle Tickets Included',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 0,
             ],
             'silver' => [
                 'id'             => 'silver',
@@ -736,6 +781,7 @@ class WP_Charity_Golf_CPT {
                     '2 Raffle Tickets Included',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 0,
             ],
             'bronze' => [
                 'id'             => 'bronze',
@@ -753,6 +799,7 @@ class WP_Charity_Golf_CPT {
                     'Logo on Tournament Banner & Website',
                 ],
                 'is_sponsor'     => true,
+                'max_qty'        => 0,
             ],
             'foursome' => [
                 'id'             => 'foursome',
@@ -771,6 +818,7 @@ class WP_Charity_Golf_CPT {
                     'Post-Tournament Awards Luncheon',
                 ],
                 'is_sponsor'     => false,
+                'max_qty'        => 0,
             ],
             'individual' => [
                 'id'             => 'individual',
@@ -789,6 +837,7 @@ class WP_Charity_Golf_CPT {
                     'Post-Tournament Awards Luncheon',
                 ],
                 'is_sponsor'     => false,
+                'max_qty'        => 0,
             ],
         ];
     }
@@ -810,6 +859,126 @@ class WP_Charity_Golf_CPT {
     }
 
     /**
+     * Get factory default tournament add-ons & perks
+     */
+    public static function get_default_addons(): array {
+        return [
+            [
+                'id'             => 'extra_mulligans',
+                'title'          => __('Extra Mulligans', 'shotgun-golf-pro'),
+                'description'    => __('$10 each (Limit 2 per golfer). Perfect for do-overs off the tee!', 'shotgun-golf-pro'),
+                'price'          => 10.00,
+                'type'           => 'counter',
+                'max_qty'        => 16,
+                'tracks'         => 'mulligans',
+                'units_credited' => 1,
+                'enabled'        => true,
+            ],
+            [
+                'id'             => 'extra_raffles',
+                'title'          => __('50/50 Raffle Ticket Pack', 'shotgun-golf-pro'),
+                'description'    => __('$20 per pack of 5 entries. Half the pot goes to foundation scholarships!', 'shotgun-golf-pro'),
+                'price'          => 20.00,
+                'type'           => 'counter',
+                'max_qty'        => 20,
+                'tracks'         => 'raffles',
+                'units_credited' => 5,
+                'enabled'        => true,
+            ],
+        ];
+    }
+
+    /**
+     * Get active add-ons for an event (customized in backend, or default fallback)
+     */
+    public static function get_event_addons(int $event_id = 0): array {
+        if (!$event_id) {
+            $event_id = self::get_active_event_id();
+        }
+        if ($event_id) {
+            $custom = get_post_meta($event_id, '_golf_custom_addons', true);
+            if (is_array($custom) && !empty($custom)) {
+                return array_values($custom);
+            }
+        }
+        return self::get_default_addons();
+    }
+
+    /**
+     * Calculate total cost, ledger credits, and itemized breakdown for submitted add-ons
+     */
+    public static function calculate_addons_summary(int $event_id, array $params): array {
+        $addons_config = self::get_event_addons($event_id);
+        $submitted_map = [];
+
+        if (!empty($params['custom_addons']) && is_array($params['custom_addons'])) {
+            foreach ($params['custom_addons'] as $k => $v) {
+                $submitted_map[sanitize_key($k)] = max(0, absint($v));
+            }
+        } else {
+            // Backward compatibility for legacy top-level fields
+            if (isset($params['extra_mulligans'])) {
+                $submitted_map['extra_mulligans'] = max(0, absint($params['extra_mulligans']));
+            }
+            if (isset($params['extra_raffles'])) {
+                $submitted_map['extra_raffles'] = max(0, absint($params['extra_raffles']));
+            }
+        }
+
+        $total_cost      = 0.00;
+        $extra_mulligans = 0;
+        $extra_raffles   = 0;
+        $purchased_items = [];
+
+        foreach ($addons_config as $addon) {
+            if (isset($addon['enabled']) && !$addon['enabled']) {
+                continue;
+            }
+            $addon_id = sanitize_key($addon['id'] ?? '');
+            if (!$addon_id || empty($submitted_map[$addon_id])) {
+                continue;
+            }
+
+            $max_qty = !empty($addon['max_qty']) ? absint($addon['max_qty']) : 50;
+            $type    = ($addon['type'] ?? 'counter') === 'checkbox' ? 'checkbox' : 'counter';
+            $qty     = $type === 'checkbox' ? 1 : min($max_qty, absint($submitted_map[$addon_id]));
+            if ($qty <= 0) {
+                continue;
+            }
+
+            $price    = max(0.00, floatval($addon['price'] ?? 0));
+            $subtotal = round($qty * $price, 2);
+            $tracks   = $addon['tracks'] ?? 'custom';
+            $units    = max(1, absint($addon['units_credited'] ?? 1));
+
+            $total_cost += $subtotal;
+
+            if ($tracks === 'mulligans') {
+                $extra_mulligans += ($qty * $units);
+            } elseif ($tracks === 'raffles') {
+                $extra_raffles += ($qty * $units);
+            }
+
+            $purchased_items[] = [
+                'id'       => $addon_id,
+                'title'    => sanitize_text_field($addon['title'] ?? $addon_id),
+                'qty'      => $qty,
+                'price'    => $price,
+                'subtotal' => $subtotal,
+                'tracks'   => $tracks,
+                'units'    => $qty * $units,
+            ];
+        }
+
+        return [
+            'total_cost'      => round($total_cost, 2),
+            'extra_mulligans' => $extra_mulligans,
+            'extra_raffles'   => $extra_raffles,
+            'items'           => $purchased_items,
+        ];
+    }
+
+    /**
      * Get brand color palette for an event (Primary & Accent/Gold)
      */
     public static function get_event_colors(int $event_id = 0): array {
@@ -823,6 +992,38 @@ class WP_Charity_Golf_CPT {
             'primary' => !empty($primary) ? sanitize_hex_color($primary) : '#123e25',
             'accent'  => !empty($accent) ? sanitize_hex_color($accent) : '#c99738',
         ];
+    }
+
+    /**
+     * Get the Organization or Tournament Logo URL for an event.
+     * Checks event-level _golf_org_logo_url first, then global shotgun_pro_golf_settings['email_logo_url'].
+     */
+    public static function get_organization_logo(int $event_id = 0): string {
+        if (!$event_id) {
+            $event_id = self::get_active_event_id();
+        }
+        if ($event_id) {
+            $event_logo = get_post_meta($event_id, '_golf_org_logo_url', true);
+            if (!empty($event_logo)) {
+                return esc_url($event_logo);
+            }
+        }
+        $settings = get_option('shotgun_pro_golf_settings', []);
+        if (!empty($settings['email_logo_url'])) {
+            return esc_url($settings['email_logo_url']);
+        }
+        return '';
+    }
+
+    /**
+     * Get the Host Organization Legal / Display Name.
+     */
+    public static function get_organization_name(int $event_id = 0): string {
+        $settings = get_option('shotgun_pro_golf_settings', []);
+        if (!empty($settings['tax_org_name'])) {
+            return sanitize_text_field($settings['tax_org_name']);
+        }
+        return sanitize_text_field(get_bloginfo('name'));
     }
 
     /**
@@ -1090,6 +1291,7 @@ class WP_Charity_Golf_CPT {
         $total_revenue   = 0.0;
         $total_sponsors  = 0;
         $checked_in      = 0;
+        $package_counts  = [];
 
         $packages = self::get_event_packages($event_id);
 
@@ -1104,6 +1306,10 @@ class WP_Charity_Golf_CPT {
             // Skip any waitlist registrations from counting towards player cap
             if ((bool) get_post_meta($reg_id, '_golf_is_waitlist', true)) {
                 continue;
+            }
+
+            if (!empty($pkg_id)) {
+                $package_counts[$pkg_id] = ($package_counts[$pkg_id] ?? 0) + 1;
             }
 
             $total_revenue += $amount;
@@ -1153,6 +1359,7 @@ class WP_Charity_Golf_CPT {
             'total_sponsors'  => $total_sponsors,
             'checked_in'      => $checked_in,
             'is_sold_out'     => ($total_players >= $cap),
+            'package_counts'  => $package_counts,
             'waitlist_count'  => count(self::get_waitlist_registrations($event_id)),
             'unpaired_count'  => count(self::get_unpaired_registrations($event_id)),
         ];
@@ -1316,6 +1523,50 @@ class WP_Charity_Golf_CPT {
             'is_passed'       => ($now >= $default_ts),
             'hours_remaining' => max(0, round(($default_ts - $now) / HOUR_IN_SECONDS)),
         ];
+    }
+
+    /**
+     * Check whether online registration is closed for an event due to status or cutoff deadline.
+     */
+    public static function is_registration_closed(int $event_id = 0): array {
+        if (!$event_id) {
+            $event_id = self::get_active_event_id();
+        }
+        if (!$event_id) {
+            return ['closed' => false, 'reason' => ''];
+        }
+
+        $status = get_post_meta($event_id, '_golf_event_status', true) ?: 'upcoming';
+        if ($status === 'completed') {
+            return [
+                'closed' => true,
+                'reason' => __('This tournament has concluded. Online registration is closed.', 'shotgun-golf-pro'),
+            ];
+        }
+        if ($status === 'closed') {
+            return [
+                'closed' => true,
+                'reason' => __('Online registration for this tournament is currently closed.', 'shotgun-golf-pro'),
+            ];
+        }
+
+        $close_at_deadline = get_post_meta($event_id, '_golf_close_reg_at_deadline', true);
+        $enforce_deadline  = ($close_at_deadline === '' || $close_at_deadline === '1' || $close_at_deadline === 1 || $close_at_deadline === true);
+        if ($enforce_deadline) {
+            $deadline = self::get_roster_deadline($event_id);
+            if (!empty($deadline['is_passed'])) {
+                return [
+                    'closed' => true,
+                    'reason' => sprintf(
+                        /* translators: %s: formatted registration deadline date/time */
+                        __('Online registration closed on %s.', 'shotgun-golf-pro'),
+                        $deadline['formatted']
+                    ),
+                ];
+            }
+        }
+
+        return ['closed' => false, 'reason' => ''];
     }
 
     /**
@@ -1489,7 +1740,9 @@ class WP_Charity_Golf_CPT {
         $cap        = get_post_meta($post->ID, '_golf_player_cap', true) ?: '144';
         $status     = get_post_meta($post->ID, '_golf_event_status', true) ?: 'upcoming';
         $givelify   = get_post_meta($post->ID, '_golf_givelify_url', true) ?: '';
-        $roster_deadline = get_post_meta($post->ID, '_golf_roster_deadline', true) ?: '';
+        $roster_deadline    = get_post_meta($post->ID, '_golf_roster_deadline', true) ?: '';
+        $close_at_dl_raw    = get_post_meta($post->ID, '_golf_close_reg_at_deadline', true);
+        $close_at_deadline  = ($close_at_dl_raw === '' || !empty($close_at_dl_raw));
         ?>
         <table class="form-table">
             <tr>
@@ -1516,6 +1769,10 @@ class WP_Charity_Golf_CPT {
                     <p class="description">
                         <?php esc_html_e('Optional custom cut-off deadline for player registration and roster modifications. If left blank, automatically defaults to 72 hours before tournament start.', 'shotgun-golf-pro'); ?>
                     </p>
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin-top:8px; font-weight:600; color:#123e25;">
+                        <input type="checkbox" name="golf_close_reg_at_deadline" value="1" <?php checked($close_at_deadline, true); ?>>
+                        <?php esc_html_e('Automatically close new online registrations when this deadline passes', 'shotgun-golf-pro'); ?>
+                    </label>
                 </td>
             </tr>
             <tr>
@@ -1558,12 +1815,31 @@ class WP_Charity_Golf_CPT {
             </tr>
             <tr>
                 <th colspan="2" style="background:#f1f5f9; padding:12px 10px; border-top:1px solid #cbd5e1; border-bottom:1px solid #cbd5e1;">
-                    <strong style="color:#0f172a; font-size:14px;"><?php esc_html_e('Appearance & Brand Colors', 'shotgun-golf-pro'); ?></strong>
+                    <strong style="color:#0f172a; font-size:14px;"><?php esc_html_e('Appearance, Logo &amp; Brand Colors', 'shotgun-golf-pro'); ?></strong>
                 </th>
             </tr>
             <?php 
-            $colors = self::get_event_colors($post->ID);
+            $colors       = self::get_event_colors($post->ID);
+            $org_logo_url = get_post_meta($post->ID, '_golf_org_logo_url', true);
             ?>
+            <tr>
+                <th><label for="golf_org_logo_url"><?php esc_html_e('Organization / Tournament Logo', 'shotgun-golf-pro'); ?></label></th>
+                <td>
+                    <div class="sgp-logo-uploader-wrap" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <input type="url" name="golf_org_logo_url" id="golf_org_logo_url" value="<?php echo esc_url($org_logo_url); ?>" class="regular-text sgp-logo-url-input" placeholder="https://example.org/wp-content/uploads/logo.png">
+                        <button type="button" class="button button-secondary sgp-btn-upload-logo" onclick="if(window.sgpOpenLogoUploader) window.sgpOpenLogoUploader(this);">
+                            <span class="dashicons dashicons-format-image" style="margin-top:3px;"></span> <?php esc_html_e('Upload / Select Logo', 'shotgun-golf-pro'); ?>
+                        </button>
+                        <button type="button" class="button sgp-btn-clear-logo" onclick="if(window.sgpClearLogoUploader) window.sgpClearLogoUploader(this);" style="<?php echo empty($org_logo_url) ? 'display:none;' : ''; ?>">
+                            <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
+                        </button>
+                        <div class="sgp-logo-preview-box" style="<?php echo empty($org_logo_url) ? 'display:none;' : 'display:inline-flex;'; ?> align-items:center; justify-content:center; background:#0f172a; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1;">
+                            <img src="<?php echo esc_url($org_logo_url); ?>" alt="" style="max-height:42px; max-width:160px; width:auto; height:auto; display:block;">
+                        </div>
+                    </div>
+                    <p class="description"><?php esc_html_e('Displayed prominently on the Tournament Hero, Checkout Modal, Volunteer Kiosk, Captain Portal, and Official Emails. Leaves fallback to Global Organization Logo in Settings if blank.', 'shotgun-golf-pro'); ?></p>
+                </td>
+            </tr>
             <tr>
                 <th><label for="golf_primary_color"><?php esc_html_e('Primary Brand Color', 'shotgun-golf-pro'); ?></label></th>
                 <td>
@@ -1623,6 +1899,28 @@ class WP_Charity_Golf_CPT {
                         <input type="number" name="golf_upsell_raffles" value="<?php echo esc_attr($upsell['raffles']); ?>" min="0" max="50" style="width:65px;">
                         <?php esc_html_e('Raffle Tickets Included', 'shotgun-golf-pro'); ?>
                     </label>
+                </td>
+            </tr>
+            <?php
+            $event_addons = self::get_event_addons($post->ID);
+            ?>
+            <tr>
+                <th><label><?php esc_html_e('Custom Add-Ons & Contests', 'shotgun-golf-pro'); ?></label></th>
+                <td>
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 14px; margin-bottom:8px;">
+                        <?php foreach ($event_addons as $ea) : ?>
+                            <?php if (!isset($ea['enabled']) || !empty($ea['enabled'])) : ?>
+                                <span style="display:inline-block; background:#ffffff; border:1px solid #cbd5e1; border-radius:4px; padding:4px 10px; margin:2px 6px 2px 0; font-size:12px;">
+                                    <strong><?php echo esc_html($ea['title'] ?? ''); ?></strong>
+                                    <span style="color:#123e25; font-weight:700;">($<?php echo esc_html(number_format(floatval($ea['price'] ?? 0), 2)); ?>)</span>
+                                </span>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </div>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=golf-packages&event_id=' . $post->ID . '#golfAddonsSection')); ?>" class="button button-secondary">
+                        <span class="dashicons dashicons-plus-alt2" style="margin-top:4px;"></span> <?php esc_html_e('Edit Add-Ons, Contests & Perks in Pricing Builder', 'shotgun-golf-pro'); ?>
+                    </a>
+                    <p class="description"><?php esc_html_e('Edit Mulligan/Raffle pricing or add custom offerings like Putting Contests, T-Shirts, and Banquet Guest Tickets.', 'shotgun-golf-pro'); ?></p>
                 </td>
             </tr>
 
@@ -2010,6 +2308,20 @@ class WP_Charity_Golf_CPT {
                 <label><strong><?php esc_html_e('Raffle Tickets:', 'shotgun-golf-pro'); ?></strong></label>
                 <input type="number" name="golf_raffle_tickets" value="<?php echo esc_attr($raffles); ?>" min="0" style="width:70px;">
             </p>
+            <?php
+            $purchased_addons = get_post_meta($post->ID, '_golf_addons_purchased', true);
+            if (!empty($purchased_addons) && is_array($purchased_addons)) :
+                ?>
+                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; margin:10px 0;">
+                    <strong style="font-size:12px; color:#334155; text-transform:uppercase; letter-spacing:0.5px; display:block; margin-bottom:6px;"><?php esc_html_e('Purchased Perks & Custom Add-Ons:', 'shotgun-golf-pro'); ?></strong>
+                    <?php foreach ($purchased_addons as $pa) : ?>
+                        <span style="display:inline-block; background:#f1f5f9; color:#0f172a; padding:3px 10px; border-radius:4px; margin:2px 6px 2px 0; font-size:12px; font-weight:600;">
+                            <?php echo esc_html((int) ($pa['qty'] ?? 1) . 'x ' . ($pa['title'] ?? '')); ?>
+                            <span style="color:#123e25;">($<?php echo esc_html(number_format(floatval($pa['subtotal'] ?? 0), 2)); ?>)</span>
+                        </span>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
             <p>
                 <label><strong><?php esc_html_e('Starting Hole Assignment:', 'shotgun-golf-pro'); ?></strong></label>
                 <input type="text" name="golf_starting_hole" value="<?php echo esc_attr($starting_hole); ?>" placeholder="e.g. 1A, 4B" style="width:80px;">
@@ -2087,6 +2399,12 @@ class WP_Charity_Golf_CPT {
             if (isset($_POST[$post_key])) {
                 update_post_meta($post_id, $meta_key, sanitize_text_field(wp_unslash($_POST[$post_key])));
             }
+        }
+
+        update_post_meta($post_id, '_golf_close_reg_at_deadline', !empty($_POST['golf_close_reg_at_deadline']) ? 1 : 0);
+
+        if (isset($_POST['golf_org_logo_url'])) {
+            update_post_meta($post_id, '_golf_org_logo_url', esc_url_raw(wp_unslash($_POST['golf_org_logo_url'])));
         }
 
         // Colors

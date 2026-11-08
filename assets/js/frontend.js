@@ -249,6 +249,24 @@ function initRegistrationModal() {
             mobileStatusTitle.textContent = getStepTitle(currentStep);
         }
 
+        // Dynamic Step Numbering for packages with/without golfers
+        const pill3Num = document.getElementById('pillNum3') || (pillStep3 ? pillStep3.querySelector('.pill-num') : null);
+        const pill4Num = document.getElementById('pillNum4') || (pillStep4 ? pillStep4.querySelector('.pill-num') : null);
+        const headNum3 = document.getElementById('stepHeadNum3');
+        const headNum4 = document.getElementById('stepHeadNum4');
+
+        if (hasPlayers) {
+            if (pill3Num) pill3Num.textContent = '3';
+            if (pill4Num) pill4Num.textContent = '4';
+            if (headNum3) headNum3.textContent = '3';
+            if (headNum4) headNum4.textContent = '4';
+        } else {
+            if (pill3Num) pill3Num.textContent = '2';
+            if (pill4Num) pill4Num.textContent = '3';
+            if (headNum3) headNum3.textContent = '2';
+            if (headNum4) headNum4.textContent = '3';
+        }
+
         // Step pills (Desktop)
         document.querySelectorAll('.golf-wizard-step-pill').forEach(function (pill) {
             const stepNum = parseInt(pill.getAttribute('data-step-target'), 10);
@@ -299,14 +317,16 @@ function initRegistrationModal() {
             const stPrice = parseFloat(superTicketCheckbox.getAttribute('data-price')) || 40;
             addons.push('Super Ticket Bundle: +$' + stPrice.toFixed(2));
         }
-        const mulligans = parseInt(document.getElementById('extra_mulligans')?.value || 0, 10);
-        if (mulligans > 0) {
-            addons.push(mulligans + ' Extra Mulligan' + (mulligans > 1 ? 's' : '') + ': +$' + (mulligans * 10).toFixed(2));
-        }
-        const raffles = parseInt(document.getElementById('extra_raffles')?.value || 0, 10);
-        if (raffles > 0) {
-            addons.push(raffles + ' 50/50 Raffle Pack' + (raffles > 1 ? 's' : '') + ': +$' + (raffles * 20).toFixed(2));
-        }
+        document.querySelectorAll('.golf-custom-addon-input').forEach(function (inp) {
+            const isCheck = inp.getAttribute('data-addon-type') === 'checkbox' || inp.type === 'checkbox';
+            const qty = isCheck ? (inp.checked ? 1 : 0) : parseInt(inp.value || 0, 10);
+            if (qty > 0) {
+                const title = inp.getAttribute('data-addon-title') || 'Add-On';
+                const unitPrice = parseFloat(inp.getAttribute('data-addon-price')) || 0;
+                const itemTotal = qty * unitPrice;
+                addons.push(qty + 'x ' + title + ': +$' + itemTotal.toFixed(2));
+            }
+        });
         const apparelConfig = (window.shotgun_pro_data && shotgun_pro_data.apparel) ? shotgun_pro_data.apparel : { mode: 'included', price: 35.0, title: 'Tournament Polo' };
         if (apparelConfig.mode === 'addon' && slotsContainer) {
             const checkedShirts = slotsContainer.querySelectorAll('.player-buy-shirt-checkbox:checked');
@@ -469,10 +489,13 @@ function initRegistrationModal() {
             if (slotsContainer) slotsContainer.style.display = 'block';
 
             // Reset add-on counts
-            const mulliganInput = document.getElementById('extra_mulligans');
-            const raffleInput = document.getElementById('extra_raffles');
-            if (mulliganInput) mulliganInput.value = 0;
-            if (raffleInput) raffleInput.value = 0;
+            document.querySelectorAll('.golf-custom-addon-input').forEach(function (inp) {
+                if (inp.type === 'checkbox') {
+                    inp.checked = false;
+                } else {
+                    inp.value = 0;
+                }
+            });
 
             const initialMethodRadio = form ? form.querySelector('input[name="payment_method_choice"]:checked') : null;
             const initialMethod = initialMethodRadio ? initialMethodRadio.value : (window.shotgun_pro_data && shotgun_pro_data.can_accept_online_payments ? 'stripe' : 'check');
@@ -672,12 +695,28 @@ function initRegistrationModal() {
             }
             input.value = val;
             updateTotalSummary();
+            updateOrderReviewCard();
+        });
+    });
+
+    // Checkbox-style Custom Add-Ons
+    document.querySelectorAll('.golf-custom-addon-input[type="checkbox"]').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            updateTotalSummary();
+            updateOrderReviewCard();
         });
     });
 
     function updateTotalSummary() {
-        const extraMulligans = parseInt(document.getElementById('extra_mulligans')?.value || 0, 10);
-        const extraRaffles = parseInt(document.getElementById('extra_raffles')?.value || 0, 10);
+        let customAddonsTotal = 0.00;
+        document.querySelectorAll('.golf-custom-addon-input').forEach(function (inp) {
+            const isCheck = inp.getAttribute('data-addon-type') === 'checkbox' || inp.type === 'checkbox';
+            const qty = isCheck ? (inp.checked ? 1 : 0) : parseInt(inp.value || 0, 10);
+            if (qty > 0) {
+                const unitPrice = parseFloat(inp.getAttribute('data-addon-price')) || 0;
+                customAddonsTotal += (qty * unitPrice);
+            }
+        });
         const superTicketPrice = (superTicketCheckbox && superTicketCheckbox.checked)
             ? (parseFloat(superTicketCheckbox.getAttribute('data-price')) || 40.00)
             : 0.00;
@@ -691,7 +730,7 @@ function initRegistrationModal() {
             paidShirtsTotal = paidShirtsCount * (parseFloat(apparelConfig.price) || 35.00);
         }
 
-        const subtotal = currentBasePrice + superTicketPrice + (extraMulligans * 10.00) + (extraRaffles * 20.00) + paidShirtsTotal;
+        const subtotal = currentBasePrice + superTicketPrice + customAddonsTotal + paidShirtsTotal;
         
         // Fee offset only applies to online payments (Stripe Credit Card & PayPal), never checks
         const activeRadio = form ? form.querySelector('input[name="payment_method_choice"]:checked') : null;
@@ -907,6 +946,17 @@ function initRegistrationModal() {
         }
         paidShirtsTotal = paidShirtsCount * (parseFloat(apparelConfig.price) || 35.00);
 
+        const customAddonsMap = {};
+        document.querySelectorAll('.golf-custom-addon-input').forEach(function (inp) {
+            const addonId = inp.getAttribute('data-addon-id');
+            if (!addonId) return;
+            const isCheck = inp.getAttribute('data-addon-type') === 'checkbox' || inp.type === 'checkbox';
+            const qty = isCheck ? (inp.checked ? 1 : 0) : parseInt(inp.value || 0, 10);
+            if (qty > 0) {
+                customAddonsMap[addonId] = qty;
+            }
+        });
+
         return {
             event_id: form.querySelector('input[name="event_id"]').value,
             package_id: formPkgId.value,
@@ -916,6 +966,7 @@ function initRegistrationModal() {
             company_name: document.getElementById('company_name')?.value.trim() || '',
             website_url: document.getElementById('website_url')?.value.trim() || '',
             logo_attachment_id: logoAttachmentInput?.value || 0,
+            custom_addons: customAddonsMap,
             extra_mulligans: parseInt(document.getElementById('extra_mulligans')?.value || 0, 10),
             extra_raffles: parseInt(document.getElementById('extra_raffles')?.value || 0, 10),
             super_ticket_upsell: (superTicketCheckbox && superTicketCheckbox.checked) ? 1 : 0,
@@ -1134,6 +1185,14 @@ function initRegistrationModal() {
                             <p style="margin:0 0 6px;">Eligible Tax-Deductible Donation: <strong style="color:#166534; font-size:13px;">$${parseFloat(t.deductible_amount).toFixed(2)}</strong></p>
                             <p style="margin:0; font-size:11px; color:#78716c;">No goods or services were provided in exchange for this contribution other than those specified above. Retain this receipt for your personal tax records.</p>
                         `;
+                    }
+                    const pdfAction = document.getElementById('golfSuccessPdfAction');
+                    const pdfLink = document.getElementById('golfSuccessPdfLink');
+                    if (pdfAction && pdfLink && data.pdf_receipt_url) {
+                        pdfLink.href = data.pdf_receipt_url;
+                        pdfAction.style.display = 'block';
+                    } else if (pdfAction) {
+                        pdfAction.style.display = 'none';
                     }
                 }
             } else {

@@ -4,9 +4,9 @@
  */
 
 window.shotgun_pro_admin = window.shotgun_pro_admin || {};
-const shotgun_pro_admin = window.shotgun_pro_admin;
 
 jQuery(document).ready(function ($) {
+    const shotgun_pro_admin = window.shotgun_pro_admin;
 
     // 1. One-Click AJAX Check-In
     $('.btn-toggle-checkin').on('click', function () {
@@ -634,9 +634,17 @@ jQuery(document).ready(function ($) {
                         <span class="badge" style="background:#f1f5f9; color:#334155; font-size:12px; font-weight:600;">$0.00</span>
                         <span class="badge badge-title" style="font-size:10px;">New</span>
                     </div>
-                    <button type="button" class="wp-golf-del-btn" onclick="this.closest('.wp-golf-pkg-card').remove();">
-                        <span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> Remove
-                    </button>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, 'up');" title="Move Tier Up" style="min-height:28px; padding:0 8px; line-height:26px;">
+                            <span class="dashicons dashicons-arrow-up-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>
+                        </button>
+                        <button type="button" class="button button-small" onclick="if(window.sgpMoveCard) window.sgpMoveCard(this, 'down');" title="Move Tier Down" style="min-height:28px; padding:0 8px; line-height:26px;">
+                            <span class="dashicons dashicons-arrow-down-alt2" style="font-size:15px; width:15px; height:15px; vertical-align:middle;"></span>
+                        </button>
+                        <button type="button" class="wp-golf-del-btn" onclick="this.closest('.wp-golf-pkg-card').remove(); if(window.sgpReindexBuilderLists) window.sgpReindexBuilderLists();">
+                            <span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> Remove
+                        </button>
+                    </div>
                 </div>
                 <div class="wp-golf-pkg-grid-fields">
                     <div class="wp-golf-field-box">
@@ -671,6 +679,10 @@ jQuery(document).ready(function ($) {
                         <label>Included Raffle Tickets</label>
                         <input type="number" min="0" name="packages[${nextIndex}][raffle_tickets]" value="2">
                     </div>
+                    <div class="wp-golf-field-box">
+                        <label>Tier Spot Limit (0 = Unlimited)</label>
+                        <input type="number" min="0" max="500" name="packages[${nextIndex}][max_qty]" value="0">
+                    </div>
                     <div class="wp-golf-field-box wp-golf-field-full">
                         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-size:14px; font-weight:600; color:#123e25;">
                             <input type="checkbox" name="packages[${nextIndex}][is_sponsor]" value="1" checked>
@@ -689,9 +701,88 @@ jQuery(document).ready(function ($) {
             `;
             pkgList.appendChild(card);
             nextIndex++;
+            if (window.sgpReindexBuilderLists) window.sgpReindexBuilderLists();
             card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
     }
+
+    // Add Custom Add-On / Contest Card in Pricing Builder
+    window.sgpAddCustomAddon = window.sgpAddCustomAddon || function () {
+        const addonsList = document.getElementById('golfAddonsList');
+        if (!addonsList) return;
+        const existingCards = addonsList.querySelectorAll('.wp-golf-addon-card');
+        let maxIdx = 0;
+        existingCards.forEach(function (el) {
+            const idx = parseInt(el.getAttribute('data-addon-index') || '0', 10);
+            if (idx >= maxIdx) maxIdx = idx + 1;
+        });
+        const nextAddonIndex = Math.max(existingCards.length + 1, maxIdx);
+        const newAddonKey = 'addon_' + Date.now().toString(36);
+        const card = document.createElement('div');
+        card.className = 'wp-golf-pkg-card wp-golf-addon-card';
+        card.setAttribute('data-addon-index', nextAddonIndex);
+        card.style.marginBottom = '14px';
+        card.style.padding = '16px';
+        card.innerHTML = `
+            <div class="wp-golf-pkg-header" style="margin-bottom:12px; padding-bottom:10px;">
+                <div class="wp-golf-pkg-title-area">
+                    <span class="dashicons dashicons-plus-alt2" style="color:#123e25; font-size:20px;"></span>
+                    <h3 style="margin:0; font-size:15px;">New Custom Add-On</h3>
+                    <span class="badge" style="background:#fef3c7; color:#78350f; border:1px solid #c99738; font-size:12px; font-weight:700;">$25.00</span>
+                    <label style="margin-left:10px; font-size:12px; font-weight:600; color:#123e25; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="checkbox" name="addons[${nextAddonIndex}][enabled]" value="1" checked>
+                        Active in Checkout
+                    </label>
+                </div>
+                <button type="button" class="wp-golf-del-btn" onclick="this.closest('.wp-golf-addon-card').remove();">
+                    <span class="dashicons dashicons-trash" style="font-size:14px; margin-top:2px;"></span> Remove
+                </button>
+            </div>
+            <div class="wp-golf-pkg-grid-fields">
+                <div class="wp-golf-field-box">
+                    <label>Add-On ID / Slug</label>
+                    <input type="text" name="addons[${nextAddonIndex}][id]" value="${newAddonKey}" required>
+                </div>
+                <div class="wp-golf-field-box" style="grid-column: span 2;">
+                    <label>Display Title</label>
+                    <input type="text" name="addons[${nextAddonIndex}][title]" value="Putting Contest Entry" required>
+                </div>
+                <div class="wp-golf-field-box">
+                    <label>Price ($ USD)</label>
+                    <input type="number" step="0.01" min="0" name="addons[${nextAddonIndex}][price]" value="25.00" required>
+                </div>
+                <div class="wp-golf-field-box">
+                    <label>Selector Style</label>
+                    <select name="addons[${nextAddonIndex}][type]">
+                        <option value="counter" selected>Quantity Counter (- / +)</option>
+                        <option value="checkbox">Single Opt-In Checkbox</option>
+                    </select>
+                </div>
+                <div class="wp-golf-field-box">
+                    <label>Max Quantity Limit</label>
+                    <input type="number" min="1" max="200" name="addons[${nextAddonIndex}][max_qty]" value="10">
+                </div>
+                <div class="wp-golf-field-box">
+                    <label>Check-In Ledger Credit</label>
+                    <select name="addons[${nextAddonIndex}][tracks]">
+                        <option value="custom" selected>Custom Item / Contest / Merch</option>
+                        <option value="mulligans">Credits Mulligan Count</option>
+                        <option value="raffles">Credits Raffle Ticket Count</option>
+                    </select>
+                </div>
+                <div class="wp-golf-field-box">
+                    <label>Units Credited per Item</label>
+                    <input type="number" min="1" max="100" name="addons[${nextAddonIndex}][units_credited]" value="1">
+                </div>
+                <div class="wp-golf-field-box wp-golf-field-full">
+                    <label>Subtitle / Description (Displayed below title in checkout modal)</label>
+                    <input type="text" name="addons[${nextAddonIndex}][description]" value="$25 entry fee per golfer. Winner takes home the prize pot!">
+                </div>
+            </div>
+        `;
+        addonsList.appendChild(card);
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
 });
 
 // Global Helpers for Admin Actions
@@ -811,4 +902,54 @@ window.sgSwitchWizardGateway = function (method) {
         }
     });
 };
+
+window.sgpOpenLogoUploader = function (btn) {
+    var wrap = btn.closest('.sgp-logo-uploader-wrap');
+    if (!wrap) return;
+    var input = wrap.querySelector('.sgp-logo-url-input');
+    var previewBox = wrap.querySelector('.sgp-logo-preview-box');
+    var clearBtn = wrap.querySelector('.sgp-btn-clear-logo');
+
+    if (typeof wp === 'undefined' || !wp.media) {
+        alert('WordPress Media Library is not available on this screen. You may paste a direct image URL into the text field.');
+        return;
+    }
+
+    var frame = wp.media({
+        title: 'Select or Upload Organization / Tournament Logo',
+        button: { text: 'Use This Logo' },
+        library: { type: 'image' },
+        multiple: false
+    });
+
+    frame.on('select', function () {
+        var attachment = frame.state().get('selection').first().toJSON();
+        if (attachment && attachment.url) {
+            if (input) input.value = attachment.url;
+            if (previewBox) {
+                var img = previewBox.querySelector('img');
+                if (img) img.src = attachment.url;
+                previewBox.style.display = 'inline-flex';
+            }
+            if (clearBtn) clearBtn.style.display = 'inline-block';
+        }
+    });
+
+    frame.open();
+};
+
+window.sgpClearLogoUploader = function (btn) {
+    var wrap = btn.closest('.sgp-logo-uploader-wrap');
+    if (!wrap) return;
+    var input = wrap.querySelector('.sgp-logo-url-input');
+    var previewBox = wrap.querySelector('.sgp-logo-preview-box');
+    if (input) input.value = '';
+    if (previewBox) {
+        var img = previewBox.querySelector('img');
+        if (img) img.src = '';
+        previewBox.style.display = 'none';
+    }
+    btn.style.display = 'none';
+};
+
 
