@@ -1036,20 +1036,29 @@ class WP_Charity_Golf_CPT {
      * Checks event-level _golf_org_logo_url first, then global shotgun_pro_golf_settings['email_logo_url'].
      */
     public static function get_organization_logo(int $event_id = 0): string {
+        $logo_url = '';
         if (!$event_id) {
             $event_id = self::get_active_event_id();
         }
         if ($event_id) {
             $event_logo = get_post_meta($event_id, '_golf_org_logo_url', true);
             if (!empty($event_logo)) {
-                return esc_url($event_logo);
+                $logo_url = (string) $event_logo;
             }
         }
-        $settings = get_option('shotgun_pro_golf_settings', []);
-        if (!empty($settings['email_logo_url'])) {
-            return esc_url($settings['email_logo_url']);
+        if ($logo_url === '') {
+            $settings = get_option('shotgun_pro_golf_settings', []);
+            if (!empty($settings['email_logo_url'])) {
+                $logo_url = (string) $settings['email_logo_url'];
+            }
         }
-        return '';
+        if ($logo_url === '') {
+            return '';
+        }
+        if (defined('SHOTGUN_PRO_GOLF_URL') && defined('SHOTGUN_PRO_VERSION') && str_contains($logo_url, 'assets/images/demo-')) {
+            $logo_url = add_query_arg('ver', SHOTGUN_PRO_VERSION, $logo_url);
+        }
+        return esc_url($logo_url);
     }
 
     /**

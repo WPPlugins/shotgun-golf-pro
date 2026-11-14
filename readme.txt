@@ -3,7 +3,7 @@ Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.9.0
+Stable tag: 2.9.1
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -95,6 +95,10 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 7. **Clubhouse Manifest Exports:** 1-click CSV reports for the golf pro shop, cart scorecards, and sign printer.
 
 == Changelog ==
+
+= 2.9.1 =
+* Fix: Adjusted `assets/images/demo-foundation-crest.svg` (`360x68` explicit viewBox/dimensions, fallback-safe text sizing, and `&#8226;` entity encoding) to prevent right-edge text clipping across browsers.
+* Fix: Added `?ver=` plugin version cache-busting to bundled demo logo URLs returned by `WP_Charity_Golf_CPT::get_organization_logo()`.
 
 = 2.9.0 =
 * Tee Sheet & Starting Hole Assignment Blast: Added Dispatch Preview modal on Roster & Check-In desk, per-player Cart A/B & Partner assignment, Morning Itinerary block, 1-click Live Mobile Scorecard CTA, and per-team delivery status tracking badges (Closes #11).
@@ -204,6 +208,9 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.9.1 =
+Patch release fixing SVG clipping on the demo organization crest logo across fallback browser fonts and adding `?ver=` cache-busting for bundled logo assets.
 
 = 2.9.0 =
 Major branding and tournament operations release adding Starting Hole Tee Sheet Blasts with Live Mobile Scorecard access, Post-Tournament Thank You & Leaderboard Summaries, Custom Hero Course Backgrounds, Embedded Raster Logos & Signatures on PDF Tax Receipts, and Title Sponsor Co-Branding.
