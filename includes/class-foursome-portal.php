@@ -305,11 +305,11 @@ class WP_Charity_Golf_Foursome_Portal {
 
         <!-- Header -->
         <header class="sg-portal-header">
-            <?php if (!empty($org_logo)): ?>
-                <div class="sg-portal-org-logo" style="margin:0 auto 14px; display:flex; justify-content:center;">
-                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:56px; max-width:220px; width:auto; height:auto; display:block; object-fit:contain;">
-                </div>
-            <?php else: ?>
+            <?php
+            $portal_cobrand_html = WP_Charity_Golf_CPT::render_cobrand_lockup($event_id, 'portal');
+            if (!empty($portal_cobrand_html)):
+                echo $portal_cobrand_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            else: ?>
                 <div class="sg-portal-crest">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg>
                 </div>

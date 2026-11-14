@@ -1777,12 +1777,19 @@ class WP_Charity_Golf_API {
         }
         $sent_count = 0;
         $failed_count = 0;
+        $explicit_cart = trim( (string) get_post_meta( $reg_id, '_golf_cart_assignment', true ) );
         $calendar_html = ( class_exists( 'WP_Charity_Golf_Calendar' ) ? WP_Charity_Golf_Calendar::render_email_calendar_block(
             $event_id,
             $reg_id,
             $primary,
             $accent
         ) : '' );
+        $itinerary_html = WP_Charity_Golf_Email::render_itinerary_block( $event_id, $primary, $accent );
+        $scorecard_url = ( class_exists( 'WP_Charity_Golf_Live_Scoring' ) ? WP_Charity_Golf_Live_Scoring::get_scorecard_url( $reg_id ) : '' );
+        $scorecard_btn = ( !empty( $scorecard_url ) ? WP_Charity_Golf_Email::button( __( 'Open Live Mobile Scorecard →', 'shotgun-golf-pro' ), $scorecard_url, [
+            'color'        => $primary,
+            'border_color' => $accent,
+        ] ) : '' );
         foreach ( $players as $idx => $player ) {
             if ( $player_idx >= 0 && $idx !== $player_idx ) {
                 continue;
@@ -1800,19 +1807,30 @@ class WP_Charity_Golf_API {
             $p_name = ( !empty( $player['name'] ) ? esc_html( $player['name'] ) : esc_html( $purchaser_name ) );
             $p_shirt = ( !empty( $player['shirt'] ) ? esc_html( $player['shirt'] ) : "Men's L" );
             $p_diet = ( !empty( $player['dietary'] ) && $player['dietary'] !== 'standard' ? esc_html( ucfirst( str_replace( '_', ' ', $player['dietary'] ) ) ) : __( 'Standard', 'shotgun-golf-pro' ) );
+            $cart_group = ( (int) floor( $idx / 2 ) === 0 ? __( 'Cart A', 'shotgun-golf-pro' ) : __( 'Cart B', 'shotgun-golf-pro' ) );
+            $cart_display = ( !empty( $explicit_cart ) ? $explicit_cart : $cart_group );
+            $partner_idx = $idx ^ 1;
+            $partner_name = ( !empty( $players[$partner_idx]['name'] ) ? trim( (string) $players[$partner_idx]['name'] ) : '' );
+            if ( !empty( $partner_name ) ) {
+                $cart_display .= ' — ' . sprintf( 
+                    /* translators: %s: cart partner name */
+                    __( 'Partner: %s', 'shotgun-golf-pro' ),
+                    $partner_name
+                 );
+            }
             $subject = sprintf( 
                 /* translators: %s: event title */
-                esc_html__( 'Your Mobile FastPass Ticket & Schedule: %s', 'shotgun-golf-pro' ),
+                esc_html__( 'Your Mobile FastPass Ticket & Tee Sheet: %s', 'shotgun-golf-pro' ),
                 $event_title
              );
-            $hole_box = "\n            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0'>\n                <tr>\n                    <td align='center' style='padding:12px;'>\n                        <div style='font-size:11px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;'>" . __( 'Confirmed Starting Hole Assignment', 'shotgun-golf-pro' ) . "</div>\n                        <div style='font-size:36px; font-weight:900; color:#123e25; line-height:1;'>" . esc_html( $starting_hole ) . "</div>\n                        <div style='font-size:12px; color:#166534; font-weight:600; margin-top:4px;'>Shotgun Tournament Start</div>\n                    </td>\n                </tr>\n            </table>";
+            $hole_box = "\n            <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0'>\n                <tr>\n                    <td align='center' style='padding:12px;'>\n                        <div style='font-size:11px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;'>" . __( 'Confirmed Starting Hole & Cart Assignment', 'shotgun-golf-pro' ) . "</div>\n                        <div style='font-size:36px; font-weight:900; color:#123e25; line-height:1;'>" . esc_html( $starting_hole ) . "</div>\n                        <div style='font-size:13px; color:#14532d; font-weight:700; margin-top:6px;'>&#128663; " . esc_html( $cart_display ) . "</div>\n                        <div style='font-size:12px; color:#166534; font-weight:600; margin-top:4px;'>" . esc_html__( 'Shotgun Tournament Start', 'shotgun-golf-pro' ) . "</div>\n                    </td>\n                </tr>\n            </table>";
             $hole_card_html = WP_Charity_Golf_Email::callout( $hole_box, 'success' );
             $status_badge = WP_Charity_Golf_Email::badge( __( 'Ready For Check-In', 'shotgun-golf-pro' ), 'success' );
             $content_html = "\n                <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>\n                    <tr>\n                        <td align='left' valign='middle'>\n                            <div style='font-size:11px; color:#64748b; text-transform:uppercase; font-weight:700; letter-spacing:0.5px;'>" . __( 'Digital Boarding Pass', 'shotgun-golf-pro' ) . "</div>\n                            <div style='font-size:18px; font-weight:800; color:#0f172a;'>Golfer FastPass #{$reg_id}-" . chr( 65 + $idx ) . "</div>\n                        </td>\n                        <td align='right' valign='middle'>{$status_badge}</td>\n                    </tr>\n                </table>\n\n                <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 12px;'>Dear <strong>{$p_name}</strong>,</p>\n                <p style='font-size:15px; color:#334155; line-height:1.6; margin:0 0 18px;'>\n                    " . sprintf( 
                 /* translators: %s: event title */
                 esc_html__( 'We look forward to hosting you at the %s! Present this digital boarding pass at the volunteer check-in desk for express entry.', 'shotgun-golf-pro' ),
                 '<strong>' . esc_html( $event_title ) . '</strong>'
-             ) . "\n                </p>\n\n                {$hole_card_html}\n\n                <!-- QR Code Pass Card -->\n                <div style='background:#ffffff; border:2px dashed {$accent}; border-radius:12px; padding:22px; margin:22px 0; text-align:center;'>\n                    <div style='font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px;'>" . __( 'Volunteer Kiosk Express Scan', 'shotgun-golf-pro' ) . "</div>\n                    <img src='{$qr_image_url}' alt='FastPass QR' width='160' height='160' style='display:inline-block; border-radius:8px; border:1px solid #cbd5e1; padding:6px; background:#ffffff;' />\n                    <div style='font-size:14px; font-weight:700; color:#0f172a; margin-top:10px;'>{$p_name} &bull; " . esc_html( $team_name ) . "</div>\n                    <div style='font-size:12px; color:#64748b; margin-top:2px;'>Polo Size: {$p_shirt} &bull; Dietary: {$p_diet}</div>\n                </div>\n\n                {$calendar_html}";
+             ) . "\n                </p>\n\n                {$hole_card_html}\n\n                " . (( $scorecard_btn ? "<div style='text-align:center; margin:16px 0 22px;'>{$scorecard_btn}</div>" : '' )) . "\n\n                <!-- QR Code Pass Card -->\n                <div style='background:#ffffff; border:2px dashed {$accent}; border-radius:12px; padding:22px; margin:22px 0; text-align:center;'>\n                    <div style='font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px;'>" . __( 'Volunteer Kiosk Express Scan', 'shotgun-golf-pro' ) . "</div>\n                    <img src='{$qr_image_url}' alt='FastPass QR' width='160' height='160' style='display:inline-block; border-radius:8px; border:1px solid #cbd5e1; padding:6px; background:#ffffff;' />\n                    <div style='font-size:14px; font-weight:700; color:#0f172a; margin-top:10px;'>{$p_name} &bull; " . esc_html( $team_name ) . "</div>\n                    <div style='font-size:12px; color:#64748b; margin-top:2px;'>Polo Size: {$p_shirt} &bull; Dietary: {$p_diet}</div>\n                </div>\n\n                {$itinerary_html}\n                {$calendar_html}";
             $preheader = sprintf( 
                 /* translators: 1: event title, 2: starting hole */
                 __( 'Your Mobile FastPass for %1$s is ready — Starting Hole %2$s', 'shotgun-golf-pro' ),
@@ -1846,13 +1864,154 @@ class WP_Charity_Golf_API {
                 $failed_count++;
             }
         }
+        $sent_at_formatted = '';
+        if ( $sent_count > 0 ) {
+            $sent_at_mysql = current_time( 'mysql' );
+            update_post_meta( $reg_id, '_golf_tee_sheet_sent_at', $sent_at_mysql );
+            $sent_at_formatted = date_i18n( 'M j, g:ia', strtotime( $sent_at_mysql ) );
+        }
         return [
             'success' => $sent_count > 0,
             'sent'    => $sent_count,
             'failed'  => $failed_count,
+            'sent_at' => $sent_at_formatted,
             'message' => sprintf( 
                 /* translators: 1: sent count, 2: failed count */
-                esc_html__( 'FastPass dispatched: %1$d sent successfully, %2$d skipped/failed.', 'shotgun-golf-pro' ),
+                esc_html__( 'FastPass & Tee Sheet dispatched: %1$d sent successfully, %2$d skipped/failed.', 'shotgun-golf-pro' ),
+                $sent_count,
+                $failed_count
+             ),
+        ];
+    }
+
+    /**
+     * Dispatch Post-Tournament Thank You & Final Leaderboard Summary email (Issue #12)
+     *
+     * Sends stewardship email to all unique valid emails (purchasers, sponsors, and rostered golfers)
+     * or to a single registration when $single_reg_id > 0.
+     *
+     * @param int $event_id      Tournament event post ID.
+     * @param int $single_reg_id Optional single registration ID.
+     * @return array Dispatch result metadata.
+     */
+    public static function send_post_event_summary_email( int $event_id = 0, int $single_reg_id = 0 ) : array {
+        $event_id = ( $event_id ?: (( class_exists( 'WP_Charity_Golf_CPT' ) ? WP_Charity_Golf_CPT::get_active_event_id() : 0 )) );
+        $event = ( $event_id ? get_post( $event_id ) : null );
+        if ( !$event || $event->post_type !== 'golf_event' ) {
+            return [
+                'success' => false,
+                'sent'    => 0,
+                'failed'  => 0,
+                'sent_at' => '',
+                'message' => __( 'No active tournament event found.', 'shotgun-golf-pro' ),
+            ];
+        }
+        $event_title = ( get_the_title( $event_id ) ?: __( 'Charity Golf Tournament', 'shotgun-golf-pro' ) );
+        $colors = WP_Charity_Golf_CPT::get_event_colors( $event_id );
+        $primary = esc_attr( $colors['primary'] ?? '#123e25' );
+        $accent = esc_attr( $colors['accent'] ?? '#c99738' );
+        $regs = [];
+        if ( $single_reg_id > 0 ) {
+            $single = get_post( $single_reg_id );
+            if ( $single && $single->post_type === 'golf_registration' ) {
+                $regs[] = $single;
+            }
+        } else {
+            $regs = get_posts( [
+                'post_type'   => 'golf_registration',
+                'numberposts' => -1,
+                'post_status' => 'publish',
+                'meta_key'    => '_golf_event_id',
+                'meta_value'  => $event_id,
+            ] );
+        }
+        $recipients = [];
+        // keyed by lowercase email => recipient name
+        foreach ( $regs as $reg ) {
+            $reg_id = (int) $reg->ID;
+            $is_waitlist = (bool) get_post_meta( $reg_id, '_golf_is_waitlist', true );
+            $pay_status = strtolower( (string) get_post_meta( $reg_id, '_golf_payment_status', true ) );
+            if ( $is_waitlist || in_array( $pay_status, ['cancelled', 'refunded', 'waitlist'], true ) ) {
+                continue;
+            }
+            $purchaser_name = ( trim( (string) get_post_meta( $reg_id, '_golf_purchaser_name', true ) ) ?: __( 'Tournament Supporter', 'shotgun-golf-pro' ) );
+            $purchaser_email = sanitize_email( (string) get_post_meta( $reg_id, '_golf_purchaser_email', true ) );
+            if ( !empty( $purchaser_email ) && is_email( $purchaser_email ) ) {
+                $key = strtolower( $purchaser_email );
+                if ( !isset( $recipients[$key] ) ) {
+                    $recipients[$key] = $purchaser_name;
+                }
+            }
+            $roster_data = get_post_meta( $reg_id, '_golf_roster_data', true );
+            $players = ( is_array( $roster_data ) && !empty( $roster_data['players'] ) && is_array( $roster_data['players'] ) ? $roster_data['players'] : [] );
+            foreach ( $players as $player ) {
+                $p_email = sanitize_email( (string) ($player['email'] ?? '') );
+                if ( !empty( $p_email ) && is_email( $p_email ) ) {
+                    $key = strtolower( $p_email );
+                    if ( !isset( $recipients[$key] ) ) {
+                        $p_name = trim( (string) ($player['name'] ?? '') );
+                        $recipients[$key] = ( $p_name ?: $purchaser_name );
+                    }
+                }
+            }
+        }
+        if ( empty( $recipients ) ) {
+            return [
+                'success' => false,
+                'sent'    => 0,
+                'failed'  => 0,
+                'sent_at' => '',
+                'message' => __( 'No valid golfer or sponsor recipient emails found for this tournament.', 'shotgun-golf-pro' ),
+            ];
+        }
+        $subject = sprintf( 
+            /* translators: %s: event title */
+            __( 'Thank You & Final Results: %s', 'shotgun-golf-pro' ),
+            $event_title
+         );
+        $preheader = sprintf( 
+            /* translators: %s: event title */
+            __( 'Final tournament leaderboard, fundraising impact & photos for %s', 'shotgun-golf-pro' ),
+            $event_title
+         );
+        $sent_count = 0;
+        $failed_count = 0;
+        foreach ( $recipients as $email => $recipient_name ) {
+            $content_html = WP_Charity_Golf_Email::build_post_event_summary_content(
+                $event_id,
+                $recipient_name,
+                $primary,
+                $accent,
+                false
+            );
+            $body = WP_Charity_Golf_Email::render( [
+                'event_id'      => $event_id,
+                'preheader'     => $preheader,
+                'title'         => $event_title,
+                'content_html'  => $content_html,
+                'primary_color' => $primary,
+                'accent_color'  => $accent,
+            ] );
+            if ( WP_Charity_Golf_Email::send( $email, $subject, $body ) ) {
+                $sent_count++;
+            } else {
+                $failed_count++;
+            }
+        }
+        $sent_at_formatted = '';
+        if ( $sent_count > 0 && $single_reg_id <= 0 ) {
+            $sent_at_mysql = current_time( 'mysql' );
+            update_post_meta( $event_id, '_golf_post_event_summary_sent_at', $sent_at_mysql );
+            $sent_at_formatted = date_i18n( 'M j, Y g:ia', strtotime( $sent_at_mysql ) );
+        }
+        return [
+            'success' => $sent_count > 0,
+            'sent'    => $sent_count,
+            'failed'  => $failed_count,
+            'sent_at' => $sent_at_formatted,
+            'message' => sprintf( 
+                /* translators: 1: sent count, 2: failed count */
+                esc_html__( 'Post-tournament thank you & leaderboard summary dispatched: %1$d sent, %2$d failed.', 'shotgun-golf-pro' ),
                 $sent_count,
                 $failed_count
              ),

@@ -89,11 +89,33 @@ html {
 /* Hero Section */
 .golf-hero {
     position: relative;
+    overflow: hidden;
     background: linear-gradient(135deg, rgba(14, 46, 28, 0.94), rgba(18, 62, 37, 0.88)), url('../images/tournament-hero.jpg') center/cover no-repeat;
     color: #fff;
     padding: 90px 0 70px;
     text-align: center;
     border-radius: 0 0 24px 24px;
+}
+
+.golf-hero-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.golf-hero-content {
+    position: relative;
+    z-index: 2;
+}
+
+.sgp-cobrand-lockup {
+    max-width: 100%;
+}
+
+.sgp-cobrand-lock .sgp-cobrand-sponsor-name,
+.sgp-cobrand-portal .sgp-cobrand-sponsor-name {
+    color: #0f172a !important;
 }
 
 .golf-badge-pill {

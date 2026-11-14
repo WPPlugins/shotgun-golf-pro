@@ -4,7 +4,7 @@
  * Plugin Name: Shotgun Golf Pro — Tournament Command Center & Operations Kiosk
  * Plugin URI: https://shotgungolfpro.com
  * Description: Turnkey charity golf outings, tiered sponsorships with bundled foursomes, individual & team registration, volunteer tablet check-in kiosk, pro shop manifests, and post-event scoring. From registration to the 18th hole.
- * Version: 2.8.0
+ * Version: 2.9.0
  * Author: Shotgun Golf Pro
  * Text Domain: shotgun-golf-pro
  * License: GPLv2 or later
@@ -61,7 +61,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
             do_action( 'shotgun_pro_fs_loaded' );
         }
     }
-    define( 'SHOTGUN_PRO_VERSION', '2.8.0' );
+    define( 'SHOTGUN_PRO_VERSION', '2.9.0' );
     define( 'SHOTGUN_PRO_GOLF_VERSION', SHOTGUN_PRO_VERSION );
     define( 'SHOTGUN_PRO_GOLF_FILE', __FILE__ );
     define( 'SHOTGUN_PRO_GOLF_PATH', plugin_dir_path( __FILE__ ) );
@@ -259,6 +259,8 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
             $post_type = ( $screen ? $screen->post_type : '' );
             if ( strpos( $hook, 'shotgun-pro' ) !== false || strpos( $hook, 'shotgun-golf-pro' ) !== false || strpos( $hook, 'golf' ) !== false || in_array( $post_type, ['golf_event', 'golf_registration', 'golf_sponsor'], true ) ) {
                 wp_enqueue_media();
+                wp_enqueue_style( 'imgareaselect' );
+                wp_enqueue_script( 'imgareaselect' );
                 $admin_css_ver = SHOTGUN_PRO_GOLF_VERSION . '.' . (string) filemtime( SHOTGUN_PRO_GOLF_PATH . 'assets/css/admin.css' );
                 $admin_js_ver = SHOTGUN_PRO_GOLF_VERSION . '.' . (string) filemtime( SHOTGUN_PRO_GOLF_PATH . 'assets/js/admin.js' );
                 wp_enqueue_style(

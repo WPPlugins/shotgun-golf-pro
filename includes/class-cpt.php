@@ -136,6 +136,43 @@ class WP_Charity_Golf_CPT {
                 'sanitize_callback' => 'esc_url_raw',
                 'show_in_rest'      => true,
             ],
+            '_golf_hero_bg_url' => [
+                'type'              => 'string',
+                'description'       => __('Custom hero background course photo URL', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'esc_url_raw',
+                'show_in_rest'      => true,
+            ],
+            '_golf_hero_overlay_opacity' => [
+                'type'              => 'integer',
+                'description'       => __('Hero contrast overlay opacity percentage (40 to 85)', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'absint',
+                'show_in_rest'      => true,
+                'default'           => 75,
+            ],
+            '_golf_enable_title_cobrand' => [
+                'type'              => 'boolean',
+                'description'       => __('Display co-branded Presented by Title Sponsor header lockup', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'rest_sanitize_boolean',
+                'show_in_rest'      => true,
+                'default'           => false,
+            ],
+            '_golf_title_sponsor_name_override' => [
+                'type'              => 'string',
+                'description'       => __('Optional manual Title Sponsor name override for co-branding lockup', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'sanitize_text_field',
+                'show_in_rest'      => true,
+            ],
+            '_golf_title_sponsor_logo_override' => [
+                'type'              => 'string',
+                'description'       => __('Optional manual Title Sponsor logo URL override for co-branding lockup', 'shotgun-golf-pro'),
+                'single'            => true,
+                'sanitize_callback' => 'esc_url_raw',
+                'show_in_rest'      => true,
+            ],
             '_golf_player_cap' => [
                 'type'              => 'integer',
                 'description'       => __('Maximum player capacity for the tournament', 'shotgun-golf-pro'),
@@ -1027,6 +1064,175 @@ class WP_Charity_Golf_CPT {
     }
 
     /**
+     * Get custom hero background course photo & contrast overlay opacity (40-85%).
+     */
+    public static function get_hero_background_config(int $event_id = 0): array {
+        if (!$event_id) {
+            $event_id = self::get_active_event_id();
+        }
+        $bg_url  = $event_id ? (string) get_post_meta($event_id, '_golf_hero_bg_url', true) : '';
+        $opacity = $event_id ? get_post_meta($event_id, '_golf_hero_overlay_opacity', true) : '';
+        $opacity_int = ($opacity !== '' && $opacity !== false) ? (int) $opacity : 75;
+        $opacity_int = max(40, min(85, $opacity_int));
+
+        return [
+            'bg_url'  => $bg_url ? esc_url($bg_url) : '',
+            'opacity' => $opacity_int,
+        ];
+    }
+
+    /**
+     * Resolve active Title Sponsor co-branding data if enabled (Pro Tier).
+     *
+     * Checks manual Title Sponsor overrides first, then queries the top-priority
+     * published 'title' tier golf_sponsor post for the event.
+     */
+    public static function get_title_sponsor_cobrand(int $event_id = 0): ?array {
+        if (class_exists('Shotgun_Pro_Gate') && !Shotgun_Pro_Gate::is_premium_active()) {
+            return null;
+        }
+        if (!$event_id) {
+            $event_id = self::get_active_event_id();
+        }
+        if (!$event_id) {
+            return null;
+        }
+
+        $enabled = get_post_meta($event_id, '_golf_enable_title_cobrand', true);
+        if (empty($enabled)) {
+            return null;
+        }
+
+        $override_name = trim((string) get_post_meta($event_id, '_golf_title_sponsor_name_override', true));
+        $override_logo = trim((string) get_post_meta($event_id, '_golf_title_sponsor_logo_override', true));
+
+        $sponsor_name = $override_name;
+        $sponsor_logo = $override_logo ? esc_url($override_logo) : '';
+        $sponsor_url  = '';
+
+        if ($sponsor_name === '' || $sponsor_logo === '') {
+            // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            $title_sponsors = get_posts([
+                'post_type'      => 'golf_sponsor',
+                'post_status'    => 'publish',
+                'posts_per_page' => 1,
+                'meta_query'     => [
+                    'relation' => 'AND',
+                    [
+                        'key'     => '_golf_event_id',
+                        'value'   => $event_id,
+                        'compare' => '=',
+                    ],
+                    [
+                        'key'     => '_golf_sponsor_tier',
+                        'value'   => 'title',
+                        'compare' => '=',
+                    ],
+                ],
+                'meta_key'       => '_golf_sponsor_priority',
+                'orderby'        => 'meta_value_num',
+                'order'          => 'ASC',
+            ]);
+            // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+
+            if (!empty($title_sponsors)) {
+                $s = $title_sponsors[0];
+                if ($sponsor_name === '') {
+                    $sponsor_name = sanitize_text_field($s->post_title);
+                }
+                if ($sponsor_logo === '') {
+                    $thumb = get_the_post_thumbnail_url($s->ID, 'medium_large');
+                    if (!empty($thumb)) {
+                        $sponsor_logo = esc_url($thumb);
+                    } else {
+                        $meta_logo = get_post_meta($s->ID, '_golf_sponsor_logo_url', true);
+                        if (!empty($meta_logo)) {
+                            $sponsor_logo = esc_url($meta_logo);
+                        }
+                    }
+                }
+                $sponsor_url = esc_url((string) get_post_meta($s->ID, '_golf_sponsor_website', true));
+            }
+        }
+
+        if ($sponsor_name === '' && $sponsor_logo === '') {
+            return null;
+        }
+
+        return [
+            'name'     => $sponsor_name,
+            'logo_url' => $sponsor_logo,
+            'website'  => $sponsor_url,
+        ];
+    }
+
+    /**
+     * Render the unified Organization × "Presented by [Title Sponsor]" header lockup.
+     *
+     * Falls back cleanly to the standalone organization logo when co-branding is off
+     * or no Title Sponsor is configured.
+     */
+    public static function render_cobrand_lockup(int $event_id = 0, string $context = 'hero'): string {
+        $org_logo = self::get_organization_logo($event_id);
+        $org_name = self::get_organization_name($event_id);
+        $cobrand  = self::get_title_sponsor_cobrand($event_id);
+
+        if (empty($org_logo) && empty($cobrand)) {
+            return '';
+        }
+
+        $sizes = [
+            'hero'   => ['org_h' => '84px', 'org_w' => 'min(360px, 88vw)', 'sp_h' => '52px', 'sp_w' => '200px', 'margin' => '0 auto 16px'],
+            'kiosk'  => ['org_h' => '44px', 'org_w' => '180px', 'sp_h' => '34px', 'sp_w' => '150px', 'margin' => '0'],
+            'lock'   => ['org_h' => '64px', 'org_w' => '260px', 'sp_h' => '44px', 'sp_w' => '180px', 'margin' => '0 auto 14px'],
+            'portal' => ['org_h' => '68px', 'org_w' => '280px', 'sp_h' => '46px', 'sp_w' => '190px', 'margin' => '0 auto 14px'],
+            'tv'     => ['org_h' => '56px', 'org_w' => '220px', 'sp_h' => '42px', 'sp_w' => '170px', 'margin' => '0'],
+        ];
+        $sz = $sizes[$context] ?? $sizes['hero'];
+
+        ob_start();
+        if (!empty($cobrand)) :
+            $sp_name = $cobrand['name'];
+            $sp_logo = $cobrand['logo_url'];
+            $sp_web  = $cobrand['website'];
+            ?>
+            <div class="sgp-cobrand-lockup sgp-cobrand-<?php echo esc_attr($context); ?>" style="margin:<?php echo esc_attr($sz['margin']); ?>; display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:14px;">
+                <?php if (!empty($org_logo)) : ?>
+                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" class="sgp-cobrand-org-img" style="max-height:<?php echo esc_attr($sz['org_h']); ?>; max-width:<?php echo esc_attr($sz['org_w']); ?>; width:auto; height:auto; display:block; object-fit:contain; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.35));">
+                <?php else : ?>
+                    <span class="sgp-cobrand-org-text" style="font-weight:800; font-size:15px; letter-spacing:0.04em; text-transform:uppercase;"><?php echo esc_html($org_name); ?></span>
+                <?php endif; ?>
+
+                <span class="sgp-cobrand-divider" aria-hidden="true" style="color:#c99738; font-weight:800; font-size:18px; line-height:1; opacity:0.9;">&times;</span>
+
+                <div class="sgp-cobrand-sponsor-wrap" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px;">
+                    <span class="sgp-cobrand-presented-by" style="font-size:10px; font-weight:800; letter-spacing:0.14em; text-transform:uppercase; color:#c99738; line-height:1;"><?php esc_html_e('Presented by', 'shotgun-golf-pro'); ?></span>
+                    <?php if (!empty($sp_logo)) : ?>
+                        <?php if (!empty($sp_web)) : ?>
+                            <a href="<?php echo esc_url($sp_web); ?>" target="_blank" rel="noopener noreferrer" style="display:inline-block; line-height:0;">
+                                <img src="<?php echo esc_url($sp_logo); ?>" alt="<?php echo esc_attr($sp_name); ?>" class="sgp-cobrand-sponsor-img" style="max-height:<?php echo esc_attr($sz['sp_h']); ?>; max-width:<?php echo esc_attr($sz['sp_w']); ?>; width:auto; height:auto; display:block; object-fit:contain; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.3));">
+                            </a>
+                        <?php else : ?>
+                            <img src="<?php echo esc_url($sp_logo); ?>" alt="<?php echo esc_attr($sp_name); ?>" class="sgp-cobrand-sponsor-img" style="max-height:<?php echo esc_attr($sz['sp_h']); ?>; max-width:<?php echo esc_attr($sz['sp_w']); ?>; width:auto; height:auto; display:block; object-fit:contain; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.3));">
+                        <?php endif; ?>
+                    <?php elseif (!empty($sp_name)) : ?>
+                        <span class="sgp-cobrand-sponsor-name" style="font-size:16px; font-weight:800; letter-spacing:0.02em; color:#ffffff;"><?php echo esc_html($sp_name); ?></span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php
+        elseif (!empty($org_logo)) :
+            ?>
+            <div class="golf-hero-org-logo" style="margin:<?php echo esc_attr($sz['margin']); ?>; display:flex; justify-content:center; width:100%;">
+                <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:<?php echo esc_attr($sz['org_h']); ?>; max-width:<?php echo esc_attr($sz['org_w']); ?>; width:auto; height:auto; display:block; object-fit:contain; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.35));">
+            </div>
+            <?php
+        endif;
+
+        return ob_get_clean();
+    }
+
+    /**
      * Get Mulligan & Super Ticket upsell configuration
      */
     public static function get_event_upsell_config(int $event_id = 0): array {
@@ -1833,11 +2039,14 @@ class WP_Charity_Golf_CPT {
                         <button type="button" class="button sgp-btn-clear-logo" onclick="if(window.sgpClearLogoUploader) window.sgpClearLogoUploader(this);" style="<?php echo empty($org_logo_url) ? 'display:none;' : ''; ?>">
                             <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
                         </button>
-                        <div class="sgp-logo-preview-box" style="<?php echo empty($org_logo_url) ? 'display:none;' : 'display:inline-flex;'; ?> align-items:center; justify-content:center; background:#0f172a; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1;">
-                            <img src="<?php echo esc_url($org_logo_url); ?>" alt="" style="max-height:42px; max-width:160px; width:auto; height:auto; display:block;">
+                        <div class="sgp-logo-preview-box" style="<?php echo empty($org_logo_url) ? 'display:none;' : 'display:inline-flex;'; ?> align-items:center; justify-content:center; background:#0f172a; padding:8px 14px; border-radius:6px; border:1px solid #cbd5e1;">
+                            <img src="<?php echo esc_url($org_logo_url); ?>" alt="" style="max-height:52px; max-width:220px; width:auto; height:auto; display:block;">
                         </div>
                     </div>
-                    <p class="description"><?php esc_html_e('Displayed prominently on the Tournament Hero, Checkout Modal, Volunteer Kiosk, Captain Portal, and Official Emails. Leaves fallback to Global Organization Logo in Settings if blank.', 'shotgun-golf-pro'); ?></p>
+                    <p class="description">
+                        <?php esc_html_e('Displayed prominently on the Tournament Hero, Checkout Modal, Volunteer Kiosk, Captain Portal, and Official Emails. Leaves fallback to Global Organization Logo in Settings if blank.', 'shotgun-golf-pro'); ?><br>
+                        <strong><?php esc_html_e('Recommended:', 'shotgun-golf-pro'); ?></strong> <?php esc_html_e('400 × 100 px (horizontal lockup) or 300 × 300 px (square crest). Transparent PNG or SVG works best on dark hero banners. You can crop PNG/JPG images directly after selecting.', 'shotgun-golf-pro'); ?>
+                    </p>
                 </td>
             </tr>
             <tr>
@@ -1854,6 +2063,76 @@ class WP_Charity_Golf_CPT {
                     <input type="color" name="golf_accent_color" id="golf_accent_color" value="<?php echo esc_attr($colors['accent']); ?>" style="vertical-align:middle; width:48px; height:36px; padding:0; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer;">
                     <code style="margin-left:8px;"><?php echo esc_html($colors['accent']); ?></code>
                     <p class="description"><?php esc_html_e('Accent badges, starting hole badges, and countdown timer accents (Default: Championship Gold #c99738).', 'shotgun-golf-pro'); ?></p>
+                </td>
+            </tr>
+            <?php
+            $hero_bg      = self::get_hero_background_config($post->ID);
+            $hero_bg_url  = $hero_bg['bg_url'];
+            $hero_opacity = $hero_bg['opacity'];
+            $cobrand_on   = !empty(get_post_meta($post->ID, '_golf_enable_title_cobrand', true));
+            $cobrand_name = (string) get_post_meta($post->ID, '_golf_title_sponsor_name_override', true);
+            $cobrand_logo = (string) get_post_meta($post->ID, '_golf_title_sponsor_logo_override', true);
+            ?>
+            <tr>
+                <th><label for="golf_hero_bg_url"><?php esc_html_e('Hero Background Course Image', 'shotgun-golf-pro'); ?></label></th>
+                <td>
+                    <div class="sgp-logo-uploader-wrap" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <input type="url" name="golf_hero_bg_url" id="golf_hero_bg_url" value="<?php echo esc_url($hero_bg_url); ?>" class="regular-text sgp-logo-url-input" placeholder="https://example.org/wp-content/uploads/course-18th-hole.jpg">
+                        <button type="button" class="button button-secondary sgp-btn-upload-logo" onclick="if(window.sgpOpenLogoUploader) window.sgpOpenLogoUploader(this);">
+                            <span class="dashicons dashicons-format-image" style="margin-top:3px;"></span> <?php esc_html_e('Upload / Select Photo', 'shotgun-golf-pro'); ?>
+                        </button>
+                        <button type="button" class="button sgp-btn-clear-logo" onclick="if(window.sgpClearLogoUploader) window.sgpClearLogoUploader(this);" style="<?php echo empty($hero_bg_url) ? 'display:none;' : ''; ?>">
+                            <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
+                        </button>
+                        <div class="sgp-logo-preview-box" style="<?php echo empty($hero_bg_url) ? 'display:none;' : 'display:inline-flex;'; ?> align-items:center; justify-content:center; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #cbd5e1;">
+                            <img src="<?php echo esc_url($hero_bg_url); ?>" alt="" style="max-height:52px; max-width:160px; width:auto; height:auto; display:block; object-fit:cover; border-radius:4px;">
+                        </div>
+                    </div>
+                    <p class="description">
+                        <?php esc_html_e('Optional aerial or 18th-hole photo for the Tournament Hero banner. Falls back to the default Masters Pine background when blank.', 'shotgun-golf-pro'); ?><br>
+                        <strong><?php esc_html_e('Recommended:', 'shotgun-golf-pro'); ?></strong> <?php esc_html_e('1920 × 800 px landscape JPG or WebP.', 'shotgun-golf-pro'); ?>
+                    </p>
+                </td>
+            </tr>
+            <tr>
+                <th><label for="golf_hero_overlay_opacity"><?php esc_html_e('Hero Contrast Overlay Opacity', 'shotgun-golf-pro'); ?></label></th>
+                <td>
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <input type="range" name="golf_hero_overlay_opacity" id="golf_hero_overlay_opacity" min="40" max="85" step="5" value="<?php echo esc_attr($hero_opacity); ?>" oninput="document.getElementById('golf_hero_opacity_val').textContent = this.value + '%';" style="width:220px;">
+                        <strong id="golf_hero_opacity_val" style="min-width:44px; font-family:monospace;"><?php echo esc_html($hero_opacity); ?>%</strong>
+                    </div>
+                    <p class="description"><?php esc_html_e('Controls the dark Masters Pine / Slate gradient scrim over the hero photo (40%–85%) to keep white &amp; gold typography WCAG AA readable.', 'shotgun-golf-pro'); ?></p>
+                </td>
+            </tr>
+            <tr>
+                <th><label for="golf_enable_title_cobrand"><?php esc_html_e('Title Sponsor Co-Branding Lockup', 'shotgun-golf-pro'); ?></label></th>
+                <td>
+                    <?php if (class_exists('Shotgun_Pro_Gate') && !Shotgun_Pro_Gate::is_premium_active()) : ?>
+                        <label style="opacity:0.65;">
+                            <input type="checkbox" disabled>
+                            <strong><?php esc_html_e('Display "Presented by [Title Sponsor]" co-branded header lockup', 'shotgun-golf-pro'); ?></strong>
+                            <span style="display:inline-block; background:#c99738; color:#0d2818; font-size:10px; font-weight:800; padding:2px 6px; border-radius:3px; margin-left:6px;">PRO</span>
+                        </label>
+                        <p class="description"><a href="<?php echo esc_url(Shotgun_Pro_Gate::get_upgrade_url()); ?>" style="font-weight:700; color:#123e25;"><?php esc_html_e('Upgrade to Shotgun Golf Pro to unlock Title Sponsor Co-Branding across Hero, Kiosk, TV Leaderboard & FastPass →', 'shotgun-golf-pro'); ?></a></p>
+                    <?php else : ?>
+                        <label>
+                            <input type="checkbox" name="golf_enable_title_cobrand" id="golf_enable_title_cobrand" value="1" <?php checked($cobrand_on, true); ?>>
+                            <strong><?php esc_html_e('Display Title Sponsor Co-Branding Lockup ("Presented by...")', 'shotgun-golf-pro'); ?></strong>
+                        </label>
+                        <p class="description"><?php esc_html_e('Automatically pairs your Organization Logo with your active Title Tier Sponsor across the Tournament Hero, Kiosk Header, TV Leaderboard, Captain FastPass, and Confirmation Emails.', 'shotgun-golf-pro'); ?></p>
+                        <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px; max-width:540px;">
+                            <input type="text" name="golf_title_sponsor_name_override" value="<?php echo esc_attr($cobrand_name); ?>" class="regular-text" placeholder="<?php esc_attr_e('Optional Manual Title Sponsor Name Override', 'shotgun-golf-pro'); ?>">
+                            <div class="sgp-logo-uploader-wrap" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <input type="url" name="golf_title_sponsor_logo_override" value="<?php echo esc_url($cobrand_logo); ?>" class="regular-text sgp-logo-url-input" placeholder="<?php esc_attr_e('Optional Manual Title Sponsor Logo URL Override', 'shotgun-golf-pro'); ?>">
+                                <button type="button" class="button button-secondary sgp-btn-upload-logo" onclick="if(window.sgpOpenLogoUploader) window.sgpOpenLogoUploader(this);">
+                                    <?php esc_html_e('Select Logo', 'shotgun-golf-pro'); ?>
+                                </button>
+                                <button type="button" class="button sgp-btn-clear-logo" onclick="if(window.sgpClearLogoUploader) window.sgpClearLogoUploader(this);" style="<?php echo empty($cobrand_logo) ? 'display:none;' : ''; ?>">
+                                    <?php esc_html_e('Remove', 'shotgun-golf-pro'); ?>
+                                </button>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </td>
             </tr>
 
@@ -2405,6 +2684,20 @@ class WP_Charity_Golf_CPT {
 
         if (isset($_POST['golf_org_logo_url'])) {
             update_post_meta($post_id, '_golf_org_logo_url', esc_url_raw(wp_unslash($_POST['golf_org_logo_url'])));
+        }
+        if (isset($_POST['golf_hero_bg_url'])) {
+            update_post_meta($post_id, '_golf_hero_bg_url', esc_url_raw(wp_unslash($_POST['golf_hero_bg_url'])));
+        }
+        if (isset($_POST['golf_hero_overlay_opacity'])) {
+            $opacity = max(40, min(85, absint(wp_unslash($_POST['golf_hero_overlay_opacity']))));
+            update_post_meta($post_id, '_golf_hero_overlay_opacity', $opacity);
+        }
+        update_post_meta($post_id, '_golf_enable_title_cobrand', !empty($_POST['golf_enable_title_cobrand']) ? 1 : 0);
+        if (isset($_POST['golf_title_sponsor_name_override'])) {
+            update_post_meta($post_id, '_golf_title_sponsor_name_override', sanitize_text_field(wp_unslash($_POST['golf_title_sponsor_name_override'])));
+        }
+        if (isset($_POST['golf_title_sponsor_logo_override'])) {
+            update_post_meta($post_id, '_golf_title_sponsor_logo_override', esc_url_raw(wp_unslash($_POST['golf_title_sponsor_logo_override'])));
         }
 
         // Colors

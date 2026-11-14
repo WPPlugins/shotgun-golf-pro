@@ -353,29 +353,76 @@ jQuery(document).ready(function ($) {
         });
     });
 
-    // 9. Dispatch FastPass Tickets to All Players
-    $('#btnSendAllFastpasses').on('click', function () {
-        const $btn = $(this);
-        if (!confirm('Dispatch Mobile FastPass QR Tickets, event itinerary, and venue directions to all registered golfers with emails on file?')) {
+    function updateTeeSheetStatusBadges(regIds, sentAtLabel) {
+        if (!Array.isArray(regIds) || !regIds.length) {
             return;
         }
+        const suffix = sentAtLabel ? ' (' + sentAtLabel + ')' : '';
+        regIds.forEach(function (id) {
+            const $badge = $('.sgp-tee-sheet-status[data-id="' + id + '"]');
+            if ($badge.length) {
+                $badge
+                    .css({ color: '#15803d', fontWeight: '700' })
+                    .text('\u2713 Tee Sheet Sent' + suffix);
+            }
+        });
+    }
 
-        $btn.prop('disabled', true).text('Dispatching FastPasses...');
+    function runBulkTeeSheetDispatch($btn, onSuccessCloseModal) {
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).text('Dispatching Tee Sheets...');
 
         $.post(shotgun_pro_admin.ajax_url, {
             action: 'golf_dispatch_fastpasses',
             nonce: shotgun_pro_admin.nonce,
         }, function (res) {
-            $btn.prop('disabled', false).html('<span class="dashicons dashicons-yes"></span> FastPasses Dispatched!');
             if (res.success) {
-                alert(res.data && res.data.message ? res.data.message : 'FastPass tickets dispatched successfully!');
+                $btn.prop('disabled', false).html('<span class="dashicons dashicons-yes"></span> Tee Sheets & FastPasses Dispatched!');
+                if (res.data && res.data.sent_reg_ids) {
+                    updateTeeSheetStatusBadges(res.data.sent_reg_ids, res.data.sent_at || '');
+                }
+                if (onSuccessCloseModal) {
+                    $('#sgpTeeSheetPreviewModal').hide();
+                }
+                alert(res.data && res.data.message ? res.data.message : 'Tee sheets & FastPass tickets dispatched successfully!');
             } else {
-                alert(res.data && res.data.message ? res.data.message : 'Failed to dispatch FastPass tickets.');
+                $btn.prop('disabled', false).html(originalHtml);
+                alert(res.data && res.data.message ? res.data.message : 'Failed to dispatch Tee Sheets & FastPass tickets.');
             }
+        }).fail(function () {
+            $btn.prop('disabled', false).html(originalHtml);
+            alert('Network error while dispatching tee sheets. Please try again.');
         });
+    }
+
+    // 9. Open & Confirm Starting Hole / Tee Sheet Preview Modal (Issue #11)
+    $('#btnOpenTeeSheetBlastModal').on('click', function () {
+        $('#sgpTeeSheetPreviewModal').css('display', 'flex');
     });
 
-    // 9b. Send FastPass Tickets to Single Team
+    $(document).on('click', '.sgp-close-tee-sheet-modal', function () {
+        $('#sgpTeeSheetPreviewModal').hide();
+    });
+
+    $('#sgpTeeSheetPreviewModal').on('click', function (e) {
+        if (e.target === this) {
+            $(this).hide();
+        }
+    });
+
+    $('#btnConfirmTeeSheetBlast').on('click', function () {
+        runBulkTeeSheetDispatch($(this), true);
+    });
+
+    // 9a. Dispatch FastPass Tickets to All Players
+    $('#btnSendAllFastpasses').on('click', function () {
+        if (!confirm('Dispatch Starting Hole Assignments, Cart Staging, Live Scorecard links, Morning Itinerary & QR FastPass tickets to all registered golfers with emails on file?')) {
+            return;
+        }
+        runBulkTeeSheetDispatch($(this), false);
+    });
+
+    // 9b. Send FastPass Tickets & Tee Sheet to Single Team
     $(document).on('click', '.btn-send-single-fastpass', function () {
         const $btn = $(this);
         const regId = $btn.data('id');
@@ -389,10 +436,44 @@ jQuery(document).ready(function ($) {
         }, function (res) {
             $btn.prop('disabled', false).text('Pass Sent ✓');
             if (res.success) {
-                alert(res.data && res.data.message ? res.data.message : 'FastPass QR tickets sent to team golfers!');
+                updateTeeSheetStatusBadges([regId], res.data && res.data.sent_at ? res.data.sent_at : '');
+                alert(res.data && res.data.message ? res.data.message : 'FastPass & Tee Sheet sent to team golfers!');
             } else {
                 alert(res.data && res.data.message ? res.data.message : 'Failed to send FastPass tickets.');
             }
+        });
+    });
+
+    // 9c. Dispatch Post-Tournament Thank You & Final Leaderboard Summary (Issue #12)
+    $('#btnDispatchPostEventSummary').on('click', function () {
+        const $btn = $(this);
+        const eventId = $btn.data('event-id') || 0;
+        const originalHtml = $btn.html();
+
+        if (!confirm('Dispatch the Post-Tournament Thank You & Final Leaderboard Summary (total funds raised, podium winners, photo gallery & corporate sponsor strip) to all active golfers, captains, and sponsors?')) {
+            return;
+        }
+
+        $btn.prop('disabled', true).text('Dispatching Summary...');
+
+        $.post(shotgun_pro_admin.ajax_url, {
+            action: 'golf_dispatch_post_event_summary',
+            nonce: shotgun_pro_admin.nonce,
+            event_id: eventId,
+        }, function (res) {
+            if (res.success) {
+                $btn.prop('disabled', false).html('<span class="dashicons dashicons-yes"></span> Summary Dispatched!');
+                if (res.data && res.data.sent_at) {
+                    $('#sgpPostEventSentAt').text(res.data.sent_at);
+                }
+                alert(res.data && res.data.message ? res.data.message : 'Post-tournament summary dispatched successfully!');
+            } else {
+                $btn.prop('disabled', false).html(originalHtml);
+                alert(res.data && res.data.message ? res.data.message : 'Failed to dispatch post-tournament summary.');
+            }
+        }).fail(function () {
+            $btn.prop('disabled', false).html(originalHtml);
+            alert('Network error while dispatching summary email. Please try again.');
         });
     });
 
@@ -915,8 +996,106 @@ window.sgpOpenLogoUploader = function (btn) {
         return;
     }
 
+    function applyLogoSelection(url) {
+        if (!url) return;
+        if (input) input.value = url;
+        if (previewBox) {
+            var img = previewBox.querySelector('img');
+            if (img) img.src = url;
+            previewBox.style.display = 'inline-flex';
+        }
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+    }
+
+    var canCrop = !!(
+        wp.media.controller &&
+        wp.media.controller.Cropper &&
+        typeof jQuery !== 'undefined' &&
+        jQuery.fn &&
+        jQuery.fn.imgAreaSelect
+    );
+
+    if (canCrop) {
+        var cropFrame = wp.media({
+            title: 'Select or Upload Organization / Tournament Logo (Recommended: 400×100 px or 300×300 px)',
+            button: { text: 'Select & Crop' },
+            library: { type: 'image' },
+            multiple: false,
+            states: [
+                new wp.media.controller.Library({
+                    title: 'Select or Upload Organization / Tournament Logo (Recommended: 400×100 px or 300×300 px)',
+                    library: wp.media.query({ type: 'image' }),
+                    multiple: false,
+                    date: false,
+                    priority: 20,
+                    suggestedWidth: 400,
+                    suggestedHeight: 100
+                }),
+                new wp.media.controller.Cropper({
+                    imgSelectOptions: function (attachment) {
+                        var realWidth = attachment.get('width') || 400;
+                        var realHeight = attachment.get('height') || 100;
+                        return {
+                            handles: true,
+                            keys: true,
+                            instance: true,
+                            persistent: true,
+                            imageWidth: realWidth,
+                            imageHeight: realHeight,
+                            minWidth: 40,
+                            minHeight: 40,
+                            x1: 0,
+                            y1: 0,
+                            x2: realWidth,
+                            y2: realHeight
+                        };
+                    },
+                    control: {
+                        params: {
+                            flex_width: true,
+                            flex_height: true,
+                            width: 400,
+                            height: 100
+                        }
+                    }
+                })
+            ]
+        });
+
+        cropFrame.on('select', function () {
+            var attachment = cropFrame.state().get('selection').first();
+            if (!attachment) return;
+            var json = attachment.toJSON();
+            if (json.subtype === 'svg+xml' || (json.url && /\.svg(\?|$)/i.test(json.url))) {
+                applyLogoSelection(json.url);
+                cropFrame.close();
+                return;
+            }
+            cropFrame.setState('cropper');
+        });
+
+        cropFrame.on('cropped', function (croppedImage) {
+            if (croppedImage && croppedImage.url) {
+                applyLogoSelection(croppedImage.url);
+            }
+        });
+
+        cropFrame.on('skippedcrop', function (selection) {
+            var attachment = selection && typeof selection.first === 'function'
+                ? selection.first()
+                : cropFrame.state('library').get('selection').first();
+            var json = attachment && typeof attachment.toJSON === 'function' ? attachment.toJSON() : attachment;
+            if (json && json.url) {
+                applyLogoSelection(json.url);
+            }
+        });
+
+        cropFrame.open();
+        return;
+    }
+
     var frame = wp.media({
-        title: 'Select or Upload Organization / Tournament Logo',
+        title: 'Select or Upload Organization / Tournament Logo (Recommended: 400×100 px or 300×300 px)',
         button: { text: 'Use This Logo' },
         library: { type: 'image' },
         multiple: false
@@ -925,13 +1104,7 @@ window.sgpOpenLogoUploader = function (btn) {
     frame.on('select', function () {
         var attachment = frame.state().get('selection').first().toJSON();
         if (attachment && attachment.url) {
-            if (input) input.value = attachment.url;
-            if (previewBox) {
-                var img = previewBox.querySelector('img');
-                if (img) img.src = attachment.url;
-                previewBox.style.display = 'inline-flex';
-            }
-            if (clearBtn) clearBtn.style.display = 'inline-block';
+            applyLogoSelection(attachment.url);
         }
     });
 

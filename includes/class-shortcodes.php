@@ -108,20 +108,29 @@ class WP_Charity_Golf_Shortcodes {
         $stats      = WP_Charity_Golf_CPT::get_event_stats($event_id);
         $givelify   = get_post_meta($event_id, '_golf_givelify_url', true);
         $status     = get_post_meta($event_id, '_golf_event_status', true);
-        $org_logo   = WP_Charity_Golf_CPT::get_organization_logo($event_id);
-        $org_name   = WP_Charity_Golf_CPT::get_organization_name($event_id);
+        $org_logo    = WP_Charity_Golf_CPT::get_organization_logo($event_id);
+        $org_name    = WP_Charity_Golf_CPT::get_organization_name($event_id);
+        $hero_bg_cfg = WP_Charity_Golf_CPT::get_hero_background_config($event_id);
+        $hero_bg_url = $hero_bg_cfg['bg_url'];
+        $hero_op     = max(0.40, min(0.85, round($hero_bg_cfg['opacity'] / 100, 2)));
+        $hero_op_end = max(0.35, round($hero_op - 0.06, 2));
+        $hero_style  = !empty($hero_bg_url)
+            ? sprintf('background-image: url(\'%s\'); background-size: cover; background-position: center;', esc_url($hero_bg_url))
+            : '';
+        $overlay_style = !empty($hero_bg_url)
+            ? sprintf('background: linear-gradient(135deg, rgba(14, 46, 28, %.2f), rgba(15, 23, 42, %.2f));', $hero_op, $hero_op_end)
+            : '';
+        $cobrand_html = WP_Charity_Golf_CPT::render_cobrand_lockup($event_id, 'hero');
         $timestamp  = $date_str ? strtotime($date_str . ' ' . $time_str) : 0;
         $formatted_date = $date_str ? gmdate('l, F j, Y', strtotime($date_str)) : 'Date To Be Announced';
 
         ob_start();
         ?>
-        <section class="golf-hero">
-            <div class="golf-hero-overlay"></div>
+        <section class="golf-hero"<?php echo $hero_style ? ' style="' . esc_attr($hero_style) . '"' : ''; ?>>
+            <div class="golf-hero-overlay"<?php echo $overlay_style ? ' style="' . esc_attr($overlay_style) . '"' : ''; ?>></div>
             <div class="golf-wrapper golf-hero-content">
-                <?php if (!empty($org_logo)): ?>
-                    <div class="golf-hero-org-logo" style="margin:0 auto 14px; display:flex; justify-content:center;">
-                        <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:68px; max-width:240px; width:auto; height:auto; display:block; object-fit:contain; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.35));">
-                    </div>
+                <?php if (!empty($cobrand_html)): ?>
+                    <?php echo $cobrand_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                 <?php endif; ?>
                 <div class="golf-badge-pill">Annual Charity Golf Classic</div>
                 <h1 class="golf-hero-title"><?php echo esc_html($title); ?></h1>
@@ -610,7 +619,7 @@ class WP_Charity_Golf_Shortcodes {
                         <div style="flex:1; min-width:0;">
                             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:4px;">
                                 <?php if (!empty($org_logo)): ?>
-                                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" class="golf-modal-org-logo" style="max-height:32px; max-width:130px; width:auto; height:auto; object-fit:contain; display:block;">
+                                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" class="golf-modal-org-logo" style="max-height:40px; max-width:180px; width:auto; height:auto; object-fit:contain; display:block;">
                                 <?php endif; ?>
                                 <span class="golf-badge-pill" id="modalPackageBadge" style="margin:0;">Registration</span>
                             </div>
@@ -1211,11 +1220,11 @@ class WP_Charity_Golf_Shortcodes {
                 <!-- PASSCODE LOCKSCREEN -->
                 <div class="golf-kiosk-lockscreen" id="kioskLockscreen">
                     <div class="golf-lock-card">
-                        <?php if (!empty($org_logo)): ?>
-                            <div class="golf-lock-org-logo" style="margin:0 auto 14px; display:flex; justify-content:center;">
-                                <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:52px; max-width:200px; width:auto; height:auto; display:block; object-fit:contain;">
-                            </div>
-                        <?php else: ?>
+                        <?php
+                        $lock_cobrand_html = WP_Charity_Golf_CPT::render_cobrand_lockup($event_id, 'lock');
+                        if (!empty($lock_cobrand_html)):
+                            echo $lock_cobrand_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+                        else: ?>
                             <div class="golf-lock-crest">
                                 <span class="sg-icon" style="width:30px;height:30px;color:#ffffff;"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg></span>
                             </div>
@@ -1323,9 +1332,11 @@ class WP_Charity_Golf_Shortcodes {
                     <!-- Top Operational Bar -->
                     <header class="golf-kiosk-topbar">
                         <div class="kiosk-brand">
-                            <?php if (!empty($org_logo)): ?>
-                                <div class="kiosk-org-logo-wrap" style="display:flex; align-items:center; justify-content:center; padding:4px 8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); border-radius:8px;">
-                                    <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:38px; max-width:140px; width:auto; height:auto; display:block; object-fit:contain;">
+                            <?php
+                            $kiosk_cobrand_html = WP_Charity_Golf_CPT::render_cobrand_lockup($event_id, 'kiosk');
+                            if (!empty($kiosk_cobrand_html)): ?>
+                                <div class="kiosk-org-logo-wrap" style="display:flex; align-items:center; justify-content:center; padding:6px 12px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); border-radius:8px;">
+                                    <?php echo $kiosk_cobrand_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                                 </div>
                             <?php else: ?>
                                 <div class="kiosk-logo-badge">

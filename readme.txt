@@ -3,7 +3,7 @@ Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 2.8.0
+Stable tag: 2.9.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -95,6 +95,14 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 7. **Clubhouse Manifest Exports:** 1-click CSV reports for the golf pro shop, cart scorecards, and sign printer.
 
 == Changelog ==
+
+= 2.9.0 =
+* Tee Sheet & Starting Hole Assignment Blast: Added Dispatch Preview modal on Roster & Check-In desk, per-player Cart A/B & Partner assignment, Morning Itinerary block, 1-click Live Mobile Scorecard CTA, and per-team delivery status tracking badges (Closes #11).
+* Post-Tournament Thank You & Final Leaderboard Summary: Added automated stewardship email generator and 1-click bulk dispatch under Scores & Awards featuring total charitable funds raised, certified podium & contest winners, Photo Gallery URL CTA, impact highlight, and Title/Platinum/Gold corporate sponsor recognition strip (Closes #12).
+* Custom Hero Background Course Photo & Contrast Overlay Controls: Upload custom golf course photography with adjustable dark overlay opacity (40% - 85%) for crisp typography contrast (Closes #66).
+* Embedded Raster Organization Logo & Authorized Signature on PDF Tax Receipts: Embed PNG/JPEG organization logos and authorized officer signatures directly into downloadable 501(c)(3) PDF tax receipts with automatic SVG fallback (Closes #67).
+* Title Sponsor Co-Branding Lockup (Pro): Automatically render a "Presented by [Title Sponsor]" dual-crest header across the Hero banner, Volunteer Kiosk, Captain Portal, Live TV Leaderboard, and tournament emails (Closes #68).
+* Organization Logo Spacing & Guidance: Widened SVG crest viewport and expanded logo display dimensions across public and kiosk headers.
 
 = 2.8.0 =
 * Major Feature: Dynamic Custom Add-Ons, Contests & Perks Builder: Create unlimited standalone checkout add-ons (Mulligans, 50/50 Raffles, Putting Contests, Extra Banquet Dinner Tickets, T-Shirts) with quantity counters, opt-in checkboxes, maximum quantity caps, check-in ledger tracking, and post-checkout 1-click 501(c)(3) PDF tax receipt downloads.
@@ -196,6 +204,9 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.9.0 =
+Major branding and tournament operations release adding Starting Hole Tee Sheet Blasts with Live Mobile Scorecard access, Post-Tournament Thank You & Leaderboard Summaries, Custom Hero Course Backgrounds, Embedded Raster Logos & Signatures on PDF Tax Receipts, and Title Sponsor Co-Branding.
 
 = 2.8.0 =
 Major feature release adding the Dynamic Custom Add-Ons & Contests Builder, Package & Add-On Reordering Controls, Registration Deadline & Status Enforcement, Sponsorship Spot Limits (max_qty), and the Organization Logo Uploader across Hero, Kiosk, Modal, and Emails.

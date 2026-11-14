@@ -63,6 +63,9 @@ class WP_Charity_Golf_Email {
             ? sanitize_text_field($args['org_name'])
             : WP_Charity_Golf_CPT::get_organization_name($event_id);
         $org_logo = WP_Charity_Golf_CPT::get_organization_logo($event_id);
+        $cobrand  = class_exists('WP_Charity_Golf_CPT') && method_exists('WP_Charity_Golf_CPT', 'get_title_sponsor_cobrand')
+            ? WP_Charity_Golf_CPT::get_title_sponsor_cobrand($event_id)
+            : null;
 
         // Resolve Event Metadata
         $event_title = !empty($args['event_title']) ? $args['event_title'] : '';
@@ -241,7 +244,28 @@ class WP_Charity_Golf_Email {
                     <tr>
                         <td style="background-color:<?php echo esc_attr($primary); ?>; padding:32px 28px; text-align:center; border-bottom:4px solid <?php echo esc_attr($accent); ?>;" class="mobile-p-24">
                             
-                            <?php if (!empty($org_logo)) : ?>
+                            <?php if (!empty($cobrand)) : ?>
+                            <table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" style="margin:0 auto 14px;">
+                                <tr>
+                                    <td align="center" valign="middle" style="padding:0 10px;">
+                                        <?php if (!empty($org_logo)) : ?>
+                                            <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:50px; max-width:200px; height:auto; display:block; border:0;" />
+                                        <?php else : ?>
+                                            <span style="color:<?php echo esc_attr($accent); ?>; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:1.2px;"><?php echo esc_html($org_name); ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td align="center" valign="middle" style="color:<?php echo esc_attr($accent); ?>; font-size:16px; font-weight:800; padding:0 6px;">&times;</td>
+                                    <td align="center" valign="middle" style="padding:0 10px; text-align:center;">
+                                        <div style="color:<?php echo esc_attr($accent); ?>; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1.2px; margin-bottom:4px;"><?php esc_html_e('Presented by', 'shotgun-golf-pro'); ?></div>
+                                        <?php if (!empty($cobrand['logo_url'])) : ?>
+                                            <img src="<?php echo esc_url($cobrand['logo_url']); ?>" alt="<?php echo esc_attr($cobrand['name']); ?>" style="max-height:38px; max-width:160px; height:auto; display:inline-block; border:0;" />
+                                        <?php elseif (!empty($cobrand['name'])) : ?>
+                                            <span style="color:#ffffff; font-size:14px; font-weight:800;"><?php echo esc_html($cobrand['name']); ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            </table>
+                            <?php elseif (!empty($org_logo)) : ?>
                             <div style="margin-bottom:12px;">
                                 <img src="<?php echo esc_url($org_logo); ?>" alt="<?php echo esc_attr($org_name); ?>" style="max-height:50px; max-width:240px; height:auto; display:inline-block; border:0; vertical-align:middle;" />
                             </div>
@@ -748,6 +772,337 @@ class WP_Charity_Golf_Email {
     }
 
     /**
+     * Render tournament day schedule / morning itinerary table for pre-tee-off emails
+     */
+    public static function render_itinerary_block(int $event_id, string $primary = self::MASTER_PINE, string $accent = self::CHAMPIONSHIP_GOLD): string {
+        $items = class_exists('WP_Charity_Golf_CPT') ? WP_Charity_Golf_CPT::get_event_schedule($event_id) : [];
+        if (empty($items) || !is_array($items)) {
+            return '';
+        }
+
+        ob_start();
+        ?>
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:20px 0; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#ffffff;">
+            <tr>
+                <td colspan="2" style="background:<?php echo esc_attr($primary); ?>; padding:10px 16px; border-bottom:2px solid <?php echo esc_attr($accent); ?>;">
+                    <div style="font-size:12px; font-weight:800; color:#ffffff; text-transform:uppercase; letter-spacing:0.8px;">
+                        <?php esc_html_e('Tournament Morning Schedule & Briefing', 'shotgun-golf-pro'); ?>
+                    </div>
+                </td>
+            </tr>
+            <?php foreach ($items as $idx => $item) :
+                $time  = sanitize_text_field($item['time'] ?? '');
+                $title = sanitize_text_field($item['title'] ?? '');
+                $desc  = sanitize_text_field($item['desc'] ?? '');
+                if (!$time && !$title) {
+                    continue;
+                }
+                $bg = ($idx % 2 === 0) ? '#ffffff' : '#f8fafc';
+                ?>
+                <tr style="background:<?php echo esc_attr($bg); ?>;">
+                    <td valign="top" style="padding:10px 14px; width:95px; font-size:12px; font-weight:800; color:<?php echo esc_attr($primary); ?>; border-bottom:1px solid #f1f5f9; white-space:nowrap;">
+                        <?php echo esc_html($time); ?>
+                    </td>
+                    <td valign="top" style="padding:10px 14px; font-size:13px; color:#0f172a; border-bottom:1px solid #f1f5f9;">
+                        <strong><?php echo esc_html($title); ?></strong>
+                        <?php if ($desc) : ?>
+                            <div style="font-size:12px; color:#64748b; margin-top:2px;"><?php echo esc_html($desc); ?></div>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+        <?php
+        return trim(ob_get_clean());
+    }
+
+    /**
+     * Render corporate sponsor appreciation footer showcase strip (Title, Platinum & Gold tiers)
+     */
+    public static function render_sponsor_recognition_strip(int $event_id, string $primary = self::MASTER_PINE, string $accent = self::CHAMPIONSHIP_GOLD): string {
+        if (!$event_id) {
+            return '';
+        }
+
+        // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+        $sponsors = get_posts([
+            'post_type'      => 'golf_sponsor',
+            'post_status'    => 'publish',
+            'posts_per_page' => 24,
+            'meta_query'     => [
+                [
+                    'key'     => '_golf_event_id',
+                    'value'   => $event_id,
+                    'compare' => '=',
+                ],
+            ],
+            'meta_key'       => '_golf_sponsor_priority',
+            'orderby'        => 'meta_value_num',
+            'order'          => 'ASC',
+        ]);
+        // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query, WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+
+        if (empty($sponsors)) {
+            return '';
+        }
+
+        $featured = [];
+        foreach ($sponsors as $s) {
+            $tier = strtolower((string) (get_post_meta($s->ID, '_golf_sponsor_tier', true) ?: 'bronze'));
+            if (in_array($tier, ['title', 'platinum', 'diamond', 'gold'], true)) {
+                $logo = get_the_post_thumbnail_url($s->ID, 'medium');
+                if (!$logo) {
+                    $logo = get_post_meta($s->ID, '_golf_sponsor_logo_url', true);
+                }
+                $featured[] = [
+                    'name' => $s->post_title,
+                    'tier' => strtoupper($tier),
+                    'logo' => $logo ? esc_url($logo) : '',
+                    'url'  => esc_url((string) get_post_meta($s->ID, '_golf_sponsor_website', true)),
+                ];
+            }
+        }
+
+        if (empty($featured)) {
+            return '';
+        }
+
+        ob_start();
+        ?>
+        <div style="margin:24px 0 6px; padding:18px 16px; background:#f8fafc; border:1px solid #e2e8f0; border-top:3px solid <?php echo esc_attr($accent); ?>; border-radius:8px; text-align:center;">
+            <div style="font-size:11px; font-weight:800; color:<?php echo esc_attr($primary); ?>; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">
+                <?php esc_html_e('Thank You to Our Corporate Tournament Sponsors', 'shotgun-golf-pro'); ?>
+            </div>
+            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td align="center" style="line-height:1.8;">
+                        <?php foreach ($featured as $sp) : ?>
+                            <span style="display:inline-block; vertical-align:middle; margin:6px 8px; padding:6px 12px; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px;">
+                                <?php if (!empty($sp['logo'])) : ?>
+                                    <img src="<?php echo esc_url($sp['logo']); ?>" alt="<?php echo esc_attr($sp['name']); ?>" style="max-height:30px; max-width:110px; width:auto; height:auto; display:inline-block; vertical-align:middle; border:0;" />
+                                <?php else : ?>
+                                    <span style="font-size:12px; font-weight:700; color:#0f172a;"><?php echo esc_html($sp['name']); ?></span>
+                                <?php endif; ?>
+                                <span style="display:block; font-size:9px; font-weight:700; color:<?php echo esc_attr($accent); ?>; text-transform:uppercase; letter-spacing:0.6px; margin-top:2px;">
+                                    <?php echo esc_html($sp['tier']); ?>
+                                </span>
+                            </span>
+                        <?php endforeach; ?>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <?php
+        return trim(ob_get_clean());
+    }
+
+    /**
+     * Build Post-Tournament Thank You & Final Leaderboard Summary HTML body
+     * Shared by both live bulk stewardship dispatch and Admin Email Preview.
+     */
+    public static function build_post_event_summary_content(int $event_id, string $recipient_name = '', string $primary = self::MASTER_PINE, string $accent = self::CHAMPIONSHIP_GOLD, bool $is_sample = false): string {
+        $event_title = $event_id ? get_the_title($event_id) : __('Annual Charity Golf Classic', 'shotgun-golf-pro');
+        $org_name    = class_exists('WP_Charity_Golf_CPT') ? WP_Charity_Golf_CPT::get_organization_name($event_id) : get_bloginfo('name');
+        $stats       = ($event_id && class_exists('WP_Charity_Golf_CPT')) ? WP_Charity_Golf_CPT::get_event_stats($event_id) : ['total_raised' => 0, 'registered_players' => 0];
+        $awards      = $event_id ? (get_post_meta($event_id, '_golf_awards_data', true) ?: []) : [];
+
+        // Fallback to certified live leaderboard top 3 if awards fields are blank
+        if (class_exists('WP_Charity_Golf_Live_Scoring') && $event_id) {
+            $lb = WP_Charity_Golf_Live_Scoring::get_leaderboard($event_id);
+            if (!empty($lb['teams']) && is_array($lb['teams'])) {
+                $teams = array_values(array_filter($lb['teams'], static function ($t) {
+                    return !empty($t['holes_played']);
+                }));
+                if (empty($awards['champ_team']) && !empty($teams[0])) {
+                    $awards['champ_team']  = $teams[0]['team_name'] ?? '';
+                    $awards['champ_score'] = sprintf('%d (%s)', (int) ($teams[0]['total_gross'] ?? 0), $teams[0]['to_par_label'] ?? 'E');
+                }
+                if (empty($awards['second_team']) && !empty($teams[1])) {
+                    $awards['second_team']  = $teams[1]['team_name'] ?? '';
+                    $awards['second_score'] = sprintf('%d (%s)', (int) ($teams[1]['total_gross'] ?? 0), $teams[1]['to_par_label'] ?? 'E');
+                }
+                if (empty($awards['third_team']) && !empty($teams[2])) {
+                    $awards['third_team']  = $teams[2]['team_name'] ?? '';
+                    $awards['third_score'] = sprintf('%d (%s)', (int) ($teams[2]['total_gross'] ?? 0), $teams[2]['to_par_label'] ?? 'E');
+                }
+            }
+        }
+
+        $gross_raised = (float) ($stats['total_raised'] ?? 0);
+        if ($is_sample && $gross_raised <= 0) {
+            $gross_raised = 48500.00;
+        }
+        $players_count = (int) ($stats['registered_players'] ?? 0);
+        if ($is_sample && $players_count <= 0) {
+            $players_count = 128;
+        }
+
+        if ($is_sample && empty($awards['champ_team'])) {
+            $awards = array_merge($awards, [
+                'champ_team'        => 'Pinnacle Health Partners Foursome',
+                'champ_score'       => '54 (-18)',
+                'second_team'       => 'Heritage Financial Group',
+                'second_score'      => '56 (-16)',
+                'third_team'        => 'Oakwood Builders & Co.',
+                'third_score'       => '58 (-14)',
+                'longest_drive'     => 'Marcus Sterling (Hole #9 — 318 yds)',
+                'closest_pin'       => 'Elena Rostova (Hole #14 — 3ft 2in)',
+                'photo_gallery_url' => home_url('/gallery/'),
+                'impact_note'       => __('Your generosity directly funds local student scholarships and community outreach programs.', 'shotgun-golf-pro'),
+            ]);
+        }
+
+        $impact_note = !empty($awards['impact_note'])
+            ? sanitize_text_field($awards['impact_note'])
+            : sprintf(
+                /* translators: %s: organization name */
+                __('Supporting %s charitable programs and community outreach.', 'shotgun-golf-pro'),
+                $org_name
+            );
+
+        $public_url  = ($event_id && class_exists('WP_Charity_Golf_CPT')) ? WP_Charity_Golf_CPT::get_public_tournament_url($event_id) : home_url('/');
+        $tv_url      = ($event_id && class_exists('WP_Charity_Golf_Live_Scoring')) ? WP_Charity_Golf_Live_Scoring::get_leaderboard_tv_url($event_id) : $public_url;
+        $gallery_url = !empty($awards['photo_gallery_url']) ? esc_url($awards['photo_gallery_url']) : '';
+        if ($recipient_name) {
+            /* translators: %s: recipient name */
+            $greeting = sprintf(__('Dear %s,', 'shotgun-golf-pro'), '<strong>' . esc_html($recipient_name) . '</strong>');
+        } else {
+            $greeting = __('Dear Tournament Supporter,', 'shotgun-golf-pro');
+        }
+
+        $leaderboard_btn = self::button(
+            __('View Certified Final Leaderboard →', 'shotgun-golf-pro'),
+            $tv_url ?: $public_url,
+            ['color' => $primary, 'border_color' => $accent]
+        );
+        $gallery_btn = $gallery_url
+            ? self::button(__('Browse Official Tournament Photo Gallery →', 'shotgun-golf-pro'), $gallery_url, ['color' => $accent, 'text_color' => '#0f172a', 'border_color' => $accent])
+            : '';
+
+        $sponsors_strip = $event_id ? self::render_sponsor_recognition_strip($event_id, $primary, $accent) : '';
+
+        ob_start();
+        ?>
+        <p style="font-size:15px; color:#334155; line-height:1.6; margin:0 0 12px;"><?php echo wp_kses_post($greeting); ?></p>
+        <p style="font-size:15px; color:#334155; line-height:1.6; margin:0 0 20px;">
+            <?php
+            echo wp_kses_post(sprintf(
+                /* translators: %s: event title */
+                __('Thank you for joining us at the %s! Thanks to our golfers, volunteers, and corporate sponsors, this year’s outing was an unforgettable day on the course.', 'shotgun-golf-pro'),
+                '<strong>' . esc_html($event_title) . '</strong>'
+            ));
+            ?>
+        </p>
+
+        <!-- Charitable Fundraising Achievement -->
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; margin:18px 0 22px;">
+            <tr>
+                <td align="center" style="padding:20px 18px;">
+                    <div style="font-size:11px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">
+                        <?php esc_html_e('Total Charitable Fundraising Achievement', 'shotgun-golf-pro'); ?>
+                    </div>
+                    <div style="font-size:34px; font-weight:900; color:<?php echo esc_attr($primary); ?>; line-height:1.1;">
+                        $<?php echo esc_html(number_format($gross_raised, 0)); ?>
+                    </div>
+                    <div style="font-size:13px; color:#166534; font-weight:600; margin-top:6px;">
+                        <?php
+                        echo esc_html(sprintf(
+                            /* translators: 1: golfer count, 2: impact statement */
+                            __('%1$d Players & Sponsors United • %2$s', 'shotgun-golf-pro'),
+                            $players_count,
+                            $impact_note
+                        ));
+                        ?>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Certified Podium & Contest Winners -->
+        <?php if (!empty($awards['champ_team']) || !empty($awards['longest_drive']) || !empty($awards['closest_pin'])) : ?>
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:18px 0; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#ffffff;">
+            <tr>
+                <td colspan="2" style="background:<?php echo esc_attr($primary); ?>; padding:10px 16px; border-bottom:2px solid <?php echo esc_attr($accent); ?>;">
+                    <div style="font-size:12px; font-weight:800; color:#ffffff; text-transform:uppercase; letter-spacing:0.8px;">
+                        <?php esc_html_e('Certified Flight Champions & On-Course Contests', 'shotgun-golf-pro'); ?>
+                    </div>
+                </td>
+            </tr>
+            <?php if (!empty($awards['champ_team'])) : ?>
+            <tr style="background:#fffbeb;">
+                <td style="padding:11px 14px; font-size:13px; font-weight:800; color:#92400e; border-bottom:1px solid #f1f5f9;">
+                    &#127942; <?php esc_html_e('1st Place Champion', 'shotgun-golf-pro'); ?>
+                </td>
+                <td align="right" style="padding:11px 14px; font-size:13px; font-weight:700; color:#0f172a; border-bottom:1px solid #f1f5f9;">
+                    <?php echo esc_html($awards['champ_team']); ?>
+                    <?php if (!empty($awards['champ_score'])) : ?>
+                        <span style="color:#15803d; margin-left:6px;">(<?php echo esc_html($awards['champ_score']); ?>)</span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <?php endif; ?>
+            <?php if (!empty($awards['second_team'])) : ?>
+            <tr>
+                <td style="padding:10px 14px; font-size:13px; font-weight:700; color:#475569; border-bottom:1px solid #f1f5f9;">
+                    &#129352; <?php esc_html_e('2nd Place Runner-Up', 'shotgun-golf-pro'); ?>
+                </td>
+                <td align="right" style="padding:10px 14px; font-size:13px; font-weight:600; color:#0f172a; border-bottom:1px solid #f1f5f9;">
+                    <?php echo esc_html($awards['second_team']); ?>
+                    <?php if (!empty($awards['second_score'])) : ?>
+                        <span style="color:#64748b; margin-left:6px;">(<?php echo esc_html($awards['second_score']); ?>)</span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <?php endif; ?>
+            <?php if (!empty($awards['third_team'])) : ?>
+            <tr style="background:#f8fafc;">
+                <td style="padding:10px 14px; font-size:13px; font-weight:700; color:#475569; border-bottom:1px solid #f1f5f9;">
+                    &#129353; <?php esc_html_e('3rd Place Finish', 'shotgun-golf-pro'); ?>
+                </td>
+                <td align="right" style="padding:10px 14px; font-size:13px; font-weight:600; color:#0f172a; border-bottom:1px solid #f1f5f9;">
+                    <?php echo esc_html($awards['third_team']); ?>
+                    <?php if (!empty($awards['third_score'])) : ?>
+                        <span style="color:#64748b; margin-left:6px;">(<?php echo esc_html($awards['third_score']); ?>)</span>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <?php endif; ?>
+            <?php if (!empty($awards['longest_drive'])) : ?>
+            <tr>
+                <td style="padding:10px 14px; font-size:13px; font-weight:700; color:#123e25; border-bottom:1px solid #f1f5f9;">
+                    &#9971; <?php esc_html_e('Longest Drive', 'shotgun-golf-pro'); ?>
+                </td>
+                <td align="right" style="padding:10px 14px; font-size:13px; font-weight:600; color:#0f172a; border-bottom:1px solid #f1f5f9;">
+                    <?php echo esc_html($awards['longest_drive']); ?>
+                </td>
+            </tr>
+            <?php endif; ?>
+            <?php if (!empty($awards['closest_pin'])) : ?>
+            <tr style="background:#f8fafc;">
+                <td style="padding:10px 14px; font-size:13px; font-weight:700; color:#123e25;">
+                    &#127919; <?php esc_html_e('Closest to the Pin', 'shotgun-golf-pro'); ?>
+                </td>
+                <td align="right" style="padding:10px 14px; font-size:13px; font-weight:600; color:#0f172a;">
+                    <?php echo esc_html($awards['closest_pin']); ?>
+                </td>
+            </tr>
+            <?php endif; ?>
+        </table>
+        <?php endif; ?>
+
+        <div style="text-align:center; margin:20px 0;">
+            <?php echo $leaderboard_btn; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+            <?php if ($gallery_btn) : ?>
+                <div style="margin-top:8px;"><?php echo $gallery_btn; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
+            <?php endif; ?>
+        </div>
+
+        <?php echo $sponsors_strip; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+        <?php
+        return trim(ob_get_clean());
+    }
+
+    /**
      * Get registered email templates catalog for admin preview and testing
      *
      * @return array List of templates with metadata.
@@ -801,6 +1156,12 @@ class WP_Charity_Golf_Email {
                 'description' => __('Dispatched to committee members when a new waitlist request is submitted.', 'shotgun-golf-pro'),
                 'recipient'   => __('Tournament Committee', 'shotgun-golf-pro'),
                 'icon'        => 'dashicons-bell',
+            ],
+            'post_event_summary' => [
+                'name'        => __('Post-Tournament Thank You & Final Leaderboard Summary', 'shotgun-golf-pro'),
+                'description' => __('Stewardship summary sent to golfers and sponsors with total funds raised, certified podium winners, photo gallery, and sponsor recognition.', 'shotgun-golf-pro'),
+                'recipient'   => __('Golfers & Sponsors', 'shotgun-golf-pro'),
+                'icon'        => 'dashicons-awards',
             ],
         ];
     }
@@ -1079,13 +1440,21 @@ class WP_Charity_Golf_Email {
                 <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0'>
                     <tr>
                         <td align='center' style='padding:12px;'>
-                            <div style='font-size:11px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;'>" . __('Confirmed Starting Hole Assignment', 'shotgun-golf-pro') . "</div>
+                            <div style='font-size:11px; font-weight:800; color:#15803d; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;'>" . __('Confirmed Starting Hole & Cart Assignment', 'shotgun-golf-pro') . "</div>
                             <div style='font-size:36px; font-weight:900; color:#123e25; line-height:1;'>Hole 4B</div>
-                            <div style='font-size:12px; color:#166534; font-weight:600; margin-top:4px;'>Front Nine Shotgun Start</div>
+                            <div style='font-size:13px; color:#14532d; font-weight:700; margin-top:6px;'>&#128663; " . esc_html__('Cart A — Partner: Jordan Vance', 'shotgun-golf-pro') . "</div>
+                            <div style='font-size:12px; color:#166534; font-weight:600; margin-top:4px;'>" . esc_html__('Front Nine Shotgun Start', 'shotgun-golf-pro') . "</div>
                         </td>
                     </tr>
                 </table>";
                 $hole_card_html = self::callout($hole_box, 'success');
+
+                $scorecard_btn = self::button(
+                    __('Open Live Mobile Scorecard →', 'shotgun-golf-pro'),
+                    home_url('/?golf_scorecard=1042&token=sec_sample_preview'),
+                    ['color' => $primary, 'border_color' => $accent]
+                );
+                $itinerary_html = self::render_itinerary_block($event_id, $primary, $accent);
 
                 $content_html = "
                     <table role='presentation' width='100%' border='0' cellspacing='0' cellpadding='0' style='margin-bottom:20px; border-bottom:1px solid #f1f5f9; padding-bottom:14px;'>
@@ -1106,6 +1475,7 @@ class WP_Charity_Golf_Email {
                         ) . "
                     </p>
                     {$hole_card_html}
+                    <div style='text-align:center; margin:16px 0 22px;'>{$scorecard_btn}</div>
                     <!-- QR Code Pass Card -->
                     <div style='background:#ffffff; border:2px dashed {$accent}; border-radius:12px; padding:22px; margin:22px 0; text-align:center;'>
                         <div style='font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px;'>" . __('Volunteer Kiosk Express Scan', 'shotgun-golf-pro') . "</div>
@@ -1113,6 +1483,7 @@ class WP_Charity_Golf_Email {
                         <div style='font-size:13px; font-weight:700; color:#0f172a; margin-top:10px;'>Broderick Crawford &bull; Apex Financial Foursome</div>
                         <div style='font-size:12px; color:#64748b;'>Polo Size: Men's XL &bull; Dietary: Standard</div>
                     </div>
+                    {$itinerary_html}
                     {$calendar_html}";
                 break;
 
@@ -1252,6 +1623,20 @@ class WP_Charity_Golf_Email {
                         <tr><td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Email Address:', 'shotgun-golf-pro') . "</strong></td><td style='padding:8px 0; font-size:14px; color:#0f172a; border-bottom:1px solid #f1f5f9;'>rhenderson@hendersonlogistics.com</td></tr>
                         <tr><td style='padding:8px 0; font-size:13px; color:#64748b; border-bottom:1px solid #f1f5f9;'><strong>" . __('Requested Package:', 'shotgun-golf-pro') . "</strong></td><td style='padding:8px 0; font-size:14px; color:#0f172a; font-weight:700; border-bottom:1px solid #f1f5f9;'>Foursome Team Package (4 Golfers)</td></tr>
                     </table>";
+                break;
+
+            case 'post_event_summary':
+                $subject = sprintf(
+                    /* translators: %s: event title */
+                    esc_html__('Thank You & Final Results: %s', 'shotgun-golf-pro'),
+                    $event_title
+                );
+                $preheader = sprintf(
+                    /* translators: %s: event title */
+                    esc_html__('Final tournament leaderboard, fundraising impact & photos for %s', 'shotgun-golf-pro'),
+                    $event_title
+                );
+                $content_html = self::build_post_event_summary_content($event_id, 'Broderick Crawford', $primary, $accent, true);
                 break;
 
             default:
