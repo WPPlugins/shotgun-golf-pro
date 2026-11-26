@@ -52,6 +52,7 @@ class WP_Charity_Golf_Abilities {
             'category'            => 'golf-tournament',
             'input_schema'        => [
                 'type'       => 'object',
+                'default'    => [],
                 'properties' => [
                     'event_id' => [
                         'type'        => 'integer',
@@ -119,6 +120,7 @@ class WP_Charity_Golf_Abilities {
             'category'            => 'golf-tournament',
             'input_schema'        => [
                 'type'       => 'object',
+                'default'    => [],
                 'properties' => [
                     'event_id' => [
                         'type'        => 'integer',
@@ -151,6 +153,7 @@ class WP_Charity_Golf_Abilities {
             'category'            => 'golf-tournament',
             'input_schema'        => [
                 'type'       => 'object',
+                'default'    => [],
                 'properties' => [],
             ],
             'output_schema'       => [
@@ -174,6 +177,7 @@ class WP_Charity_Golf_Abilities {
             'category'            => 'golf-tournament',
             'input_schema'        => [
                 'type'       => 'object',
+                'default'    => [],
                 'properties' => [],
             ],
             'output_schema'       => [
@@ -190,14 +194,19 @@ class WP_Charity_Golf_Abilities {
 
     /**
      * Ability Execution: Get Tournament Stats
+     *
+     * @param mixed $input Optional ability input array or null.
+     * @return array|WP_Error
      */
-    public static function execute_get_tournament_stats(array $input = []): array {
+    public static function execute_get_tournament_stats($input = []) {
+        $input    = is_array($input) ? $input : [];
         $event_id = !empty($input['event_id']) ? absint($input['event_id']) : WP_Charity_Golf_CPT::get_active_event_id();
         if (!$event_id) {
-            return [
-                'error'   => 'no_active_event',
-                'message' => __('No active tournament found.', 'shotgun-golf-pro'),
-            ];
+            return new WP_Error(
+                'no_active_event',
+                __('No active tournament found.', 'shotgun-golf-pro'),
+                ['status' => 404]
+            );
         }
 
         $stats = WP_Charity_Golf_CPT::get_event_stats($event_id);
@@ -211,8 +220,11 @@ class WP_Charity_Golf_Abilities {
 
     /**
      * Ability Execution: Check-In Golfer / Team
+     *
+     * @param mixed $input Optional ability input array or null.
      */
-    public static function execute_checkin_golfer(array $input = []): array {
+    public static function execute_checkin_golfer($input = []): array {
+        $input  = is_array($input) ? $input : [];
         $reg_id = !empty($input['reg_id']) ? absint($input['reg_id']) : 0;
         $qr     = sanitize_text_field($input['qr_code'] ?? '');
 
@@ -263,8 +275,11 @@ class WP_Charity_Golf_Abilities {
 
     /**
      * Ability Execution: Get Tournament Roster
+     *
+     * @param mixed $input Optional ability input array or null.
      */
-    public static function execute_get_roster(array $input = []): array {
+    public static function execute_get_roster($input = []): array {
+        $input    = is_array($input) ? $input : [];
         $event_id = !empty($input['event_id']) ? absint($input['event_id']) : WP_Charity_Golf_CPT::get_active_event_id();
         $filter   = sanitize_text_field($input['filter'] ?? 'all');
 
@@ -342,8 +357,10 @@ class WP_Charity_Golf_Abilities {
 
     /**
      * Ability Execution: Seed Demo Outing
+     *
+     * @param mixed $input Optional ability input array or null.
      */
-    public static function execute_seed_demo(array $input = []): array {
+    public static function execute_seed_demo($input = []): array {
         if (!class_exists('WP_Charity_Golf_Seeder')) {
             return ['success' => false, 'message' => __('Seeder engine not loaded.', 'shotgun-golf-pro')];
         }
@@ -353,8 +370,10 @@ class WP_Charity_Golf_Abilities {
 
     /**
      * Ability Execution: Reset Demo Outing
+     *
+     * @param mixed $input Optional ability input array or null.
      */
-    public static function execute_reset_demo(array $input = []): array {
+    public static function execute_reset_demo($input = []): array {
         if (!class_exists('WP_Charity_Golf_Seeder')) {
             return ['success' => false, 'message' => __('Seeder engine not loaded.', 'shotgun-golf-pro')];
         }
@@ -364,16 +383,21 @@ class WP_Charity_Golf_Abilities {
 
     /**
      * Ability Execution: Get Plugin Settings
+     *
+     * @param mixed $input Optional ability input array or null.
      */
-    public static function execute_get_settings(array $input = []): array {
+    public static function execute_get_settings($input = []): array {
         $settings = get_option('shotgun_pro_golf_settings', []);
         return ['success' => true, 'settings' => $settings];
     }
 
     /**
      * Ability Execution: Update Plugin Settings
+     *
+     * @param mixed $input Optional ability input array or null.
      */
-    public static function execute_update_settings(array $input = []): array {
+    public static function execute_update_settings($input = []): array {
+        $input    = is_array($input) ? $input : [];
         $existing = get_option('shotgun_pro_golf_settings', []);
         $merged   = array_merge($existing, $input['settings'] ?? $input);
         if (class_exists('WP_Charity_Golf_Admin')) {
@@ -477,6 +501,12 @@ class WP_Charity_Golf_Abilities {
 
         if ($ability === 'shotgun-golf-pro/get-tournament-stats') {
             $result = self::execute_get_tournament_stats($input);
+            if (is_wp_error($result)) {
+                return new WP_REST_Response([
+                    'error'   => $result->get_error_code(),
+                    'message' => $result->get_error_message(),
+                ], 404);
+            }
             return new WP_REST_Response($result, 200);
         }
 

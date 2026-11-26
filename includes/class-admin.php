@@ -2483,7 +2483,7 @@ class WP_Charity_Golf_Admin {
                 </div>
 
                 <script>
-                jQuery(document).ready(function($) {
+                jQuery(function($) {
                     var adminNonce = <?php echo wp_json_encode(wp_create_nonce('wp_golf_admin_nonce')); ?>;
                     var ajaxUrl = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
                     var activeEventId = <?php echo (int) WP_Charity_Golf_CPT::get_active_event_id(); ?>;

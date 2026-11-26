@@ -703,8 +703,7 @@ class WP_Charity_Golf_API {
         // Real MIME type validation
         if ( function_exists( 'finfo_open' ) ) {
             $finfo = finfo_open( FILEINFO_MIME_TYPE );
-            $mime = finfo_file( $finfo, $file['tmp_name'] );
-            finfo_close( $finfo );
+            $mime = ( $finfo ? finfo_file( $finfo, $file['tmp_name'] ) : $file_info['type'] );
         } elseif ( function_exists( 'mime_content_type' ) ) {
             $mime = mime_content_type( $file['tmp_name'] );
         } else {

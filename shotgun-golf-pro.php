@@ -4,7 +4,7 @@
  * Plugin Name: Shotgun Golf Pro — Tournament Command Center & Operations Kiosk
  * Plugin URI: https://shotgungolfpro.com
  * Description: Turnkey charity golf outings, tiered sponsorships with bundled foursomes, individual & team registration, volunteer tablet check-in kiosk, pro shop manifests, and post-event scoring. From registration to the 18th hole.
- * Version: 2.9.1
+ * Version: 2.9.2
  * Author: Shotgun Golf Pro
  * Text Domain: shotgun-golf-pro
  * License: GPLv2 or later
@@ -61,7 +61,7 @@ if ( function_exists( 'shotgun_pro_fs' ) ) {
             do_action( 'shotgun_pro_fs_loaded' );
         }
     }
-    define( 'SHOTGUN_PRO_VERSION', '2.9.1' );
+    define( 'SHOTGUN_PRO_VERSION', '2.9.2' );
     define( 'SHOTGUN_PRO_GOLF_VERSION', SHOTGUN_PRO_VERSION );
     define( 'SHOTGUN_PRO_GOLF_FILE', __FILE__ );
     define( 'SHOTGUN_PRO_GOLF_PATH', plugin_dir_path( __FILE__ ) );

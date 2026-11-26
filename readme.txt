@@ -2,8 +2,8 @@
 Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
-Tested up to: 7.1
-Stable tag: 2.9.1
+Tested up to: 7.2
+Stable tag: 2.9.2
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -95,6 +95,13 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 7. **Clubhouse Manifest Exports:** 1-click CSV reports for the golf pro shop, cart scorecards, and sign printer.
 
 == Changelog ==
+
+= 2.9.2 =
+* WordPress 7.2 & PHP 8.6 Compatibility: Verified against WordPress 7.2-RC3 and updated `Tested up to: 7.2`.
+* Abilities API Hardening: Added `'default' => []` to optional-input ability schemas, normalized nullable inputs, and returned `WP_Error` on missing active events for WP 7.2 strict input validation.
+* PHP 8.5 / 8.6 Deprecation Fixes: Removed deprecated `finfo_close()` in logo upload MIME validation and replaced deprecated `imagedestroy()` with `unset($im)` in PDF receipt rendering.
+* Block Registration Fix: Fixed `WP_Charity_Golf_Blocks::init()` registration timing so all 7 PHP-only blocks and 5 block patterns register reliably during `init`, and removed duplicate pattern calls.
+* jQuery 4 Preparation: Replaced deprecated `jQuery(document).ready(...)` and `.focus()`/`.select()` shorthands in admin scripts.
 
 = 2.9.1 =
 * Fix: Adjusted `assets/images/demo-foundation-crest.svg` (`360x68` explicit viewBox/dimensions, fallback-safe text sizing, and `&#8226;` entity encoding) to prevent right-edge text clipping across browsers.
@@ -208,6 +215,9 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.9.2 =
+Full WordPress 7.2 and PHP 8.6 compatibility release with Abilities API strict-input hardening, PHP 8.5/8.6 deprecation cleanup, PHP-only block registration fix, and jQuery 4 preparation.
 
 = 2.9.1 =
 Patch release fixing SVG clipping on the demo organization crest logo across fallback browser fonts and adding `?ver=` cache-busting for bundled logo assets.

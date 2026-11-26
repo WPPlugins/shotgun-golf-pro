@@ -5,7 +5,7 @@
 
 window.shotgun_pro_admin = window.shotgun_pro_admin || {};
 
-jQuery(document).ready(function ($) {
+jQuery(function ($) {
     const shotgun_pro_admin = window.shotgun_pro_admin;
 
     // 1. One-Click AJAX Check-In
@@ -534,7 +534,7 @@ jQuery(document).ready(function ($) {
     function fallbackCopy(text) {
         const temp = $('<input>');
         $('body').append(temp);
-        temp.val(text).select();
+        temp.val(text).trigger('select');
         document.execCommand('copy');
         temp.remove();
         showCopySuccess();
@@ -550,12 +550,12 @@ jQuery(document).ready(function ($) {
         $modalError.hide().text('');
         $modalInput.val(generateRandomPin());
         $modal.css('display', 'flex');
-        $modalInput.focus().select();
+        $modalInput.trigger('focus').trigger('select');
     });
 
     $btnModalRand.on('click', function (e) {
         e.preventDefault();
-        $modalInput.val(generateRandomPin()).focus().select();
+        $modalInput.val(generateRandomPin()).trigger('focus').trigger('select');
     });
 
     $btnModalCanc.on('click', function (e) {
@@ -639,7 +639,7 @@ jQuery(document).ready(function ($) {
             const randomPin = generateRandomPin();
             $settingsInput.val(randomPin).attr('type', 'text');
             $btnToggleSet.find('.dashicons').removeClass('dashicons-visibility').addClass('dashicons-hidden');
-            $settingsInput.focus().select();
+            $settingsInput.trigger('focus').trigger('select');
         });
     }
 

@@ -16,8 +16,13 @@ class WP_Charity_Golf_Blocks {
 
     public static function init(): void {
         add_filter('block_categories_all', [__CLASS__, 'register_block_category'], 10, 2);
-        add_action('init', [__CLASS__, 'register_blocks']);
-        add_action('init', [__CLASS__, 'register_patterns']);
+        if (did_action('init')) {
+            self::register_blocks();
+            self::register_patterns();
+        } else {
+            add_action('init', [__CLASS__, 'register_blocks']);
+            add_action('init', [__CLASS__, 'register_patterns']);
+        }
     }
 
     /**
@@ -219,16 +224,12 @@ class WP_Charity_Golf_Blocks {
             return;
         }
 
-        // 1. Register Custom Pattern Categories (Primary & Legacy Alias)
+        // 1. Register Custom Pattern Category
         register_block_pattern_category('shotgun-golf-pro', [
             'label' => __('Shotgun Golf Pro', 'shotgun-golf-pro'),
         ]);
 
-        register_block_pattern_category('shotgun-golf-pro', [
-            'label' => __('Shotgun Golf Pro (Charity Golf)', 'shotgun-golf-pro'),
-        ]);
-
-        $categories = ['shotgun-pro', 'shotgun-golf-pro'];
+        $categories = ['shotgun-golf-pro'];
 
         // 2. Pattern: Full Turnkey Tournament Page
         $full_tournament_args = [
@@ -237,7 +238,6 @@ class WP_Charity_Golf_Blocks {
             'categories'  => $categories,
             'content'     => "<!-- wp:shotgun-golf-pro/tournament /-->",
         ];
-        register_block_pattern('shotgun-golf-pro/full-tournament', $full_tournament_args);
         register_block_pattern('shotgun-golf-pro/full-tournament', $full_tournament_args);
 
         // 3. Pattern: Sponsorship Packages Grid
@@ -248,7 +248,6 @@ class WP_Charity_Golf_Blocks {
             'content'     => "<!-- wp:group {\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group\">\n<!-- wp:heading {\"textAlign\":\"center\",\"level\":2} -->\n<h2 class=\"wp-block-heading has-text-align-center\">Tournament Sponsorships &amp; Registration</h2>\n<!-- /wp:heading -->\n<!-- wp:paragraph {\"align\":\"center\"} -->\n<p class=\"has-text-align-center\">Select your tier or player package below to secure your spot.</p>\n<!-- /wp:paragraph -->\n<!-- wp:shotgun-golf-pro/packages /-->\n</div>\n<!-- /wp:group -->",
         ];
         register_block_pattern('shotgun-golf-pro/packages-grid', $packages_grid_args);
-        register_block_pattern('shotgun-golf-pro/packages-grid', $packages_grid_args);
 
         // 4. Pattern: Corporate Sponsor Logo Wall
         $sponsor_wall_args = [
@@ -257,7 +256,6 @@ class WP_Charity_Golf_Blocks {
             'categories'  => $categories,
             'content'     => "<!-- wp:group {\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group\">\n<!-- wp:heading {\"textAlign\":\"center\",\"level\":2} -->\n<h2 class=\"wp-block-heading has-text-align-center\">Proud Community Partners</h2>\n<!-- /wp:heading -->\n<!-- wp:shotgun-golf-pro/sponsors /-->\n</div>\n<!-- /wp:group -->",
         ];
-        register_block_pattern('shotgun-golf-pro/sponsor-wall', $sponsor_wall_args);
         register_block_pattern('shotgun-golf-pro/sponsor-wall', $sponsor_wall_args);
 
         // 5. Pattern: Committee Operations Kiosk
@@ -268,7 +266,6 @@ class WP_Charity_Golf_Blocks {
             'content'     => "<!-- wp:shotgun-golf-pro/kiosk /-->",
         ];
         register_block_pattern('shotgun-golf-pro/kiosk-terminal', $kiosk_args);
-        register_block_pattern('shotgun-golf-pro/kiosk-terminal', $kiosk_args);
 
         // 6. Pattern: Champions Podium & Leaderboard
         $awards_args = [
@@ -277,7 +274,6 @@ class WP_Charity_Golf_Blocks {
             'categories'  => $categories,
             'content'     => "<!-- wp:group {\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group\">\n<!-- wp:heading {\"textAlign\":\"center\",\"level\":2} -->\n<h2 class=\"wp-block-heading has-text-align-center\">Official Tournament Results</h2>\n<!-- /wp:heading -->\n<!-- wp:shotgun-golf-pro/leaderboard /-->\n</div>\n<!-- /wp:group -->",
         ];
-        register_block_pattern('shotgun-golf-pro/awards-podium', $awards_args);
         register_block_pattern('shotgun-golf-pro/awards-podium', $awards_args);
     }
 }
