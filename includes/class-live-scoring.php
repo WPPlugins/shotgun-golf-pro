@@ -780,9 +780,9 @@ class WP_Charity_Golf_Live_Scoring {
             $params = ( $request->get_json_params() ?: $request->get_body_params() );
             $pin = $params['kiosk_pin'] ?? '';
         }
-        if ( !empty( $pin ) ) {
-            $expected = ( class_exists( 'WP_Charity_Golf_Admin' ) ? WP_Charity_Golf_Admin::get_staff_pin() : '1234' );
-            if ( hash_equals( (string) $expected, (string) $pin ) ) {
+        if ( !empty( $pin ) && class_exists( 'WP_Charity_Golf_Admin' ) ) {
+            $check = WP_Charity_Golf_Admin::verify_staff_pin_rate_limited( (string) $pin );
+            if ( !empty( $check['valid'] ) ) {
                 return true;
             }
         }

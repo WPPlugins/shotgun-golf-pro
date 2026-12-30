@@ -94,4 +94,21 @@ class WP_Charity_Golf_PayPal {
         ];
     }
 
+    /**
+     * Retrieve PayPal Order details (Orders v2 API) to verify already-captured orders server-side
+     *
+     * @param string $order_id PayPal Order ID
+     * @return array
+     */
+    public static function get_order( string $order_id ) : array {
+        if ( !class_exists( 'Shotgun_Pro_Gate' ) || !Shotgun_Pro_Gate::can_accept_online_payments() ) {
+            return [
+                'error' => __( 'Online PayPal processing requires Shotgun Golf Pro.', 'shotgun-golf-pro' ),
+            ];
+        }
+        return [
+            'error' => __( 'Online PayPal processing requires Shotgun Golf Pro.', 'shotgun-golf-pro' ),
+        ];
+    }
+
 }

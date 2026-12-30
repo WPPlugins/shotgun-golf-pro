@@ -3221,17 +3221,80 @@ class WP_Charity_Golf_Admin {
     }
 
     /**
+     * Set a kiosk cookie with explicit SameSite=Lax, HttpOnly, and Secure flags
+     */
+    public static function set_staff_cookie(string $name, string $value, int $expire, bool $httponly = true): void {
+        $cookie_path   = defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/';
+        $cookie_domain = defined('COOKIE_DOMAIN') && COOKIE_DOMAIN ? COOKIE_DOMAIN : '';
+        setcookie($name, $value, [
+            'expires'  => $expire,
+            'path'     => $cookie_path,
+            'domain'   => $cookie_domain,
+            'secure'   => is_ssl(),
+            'httponly' => $httponly,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    /**
+     * Verify a staff PIN with shared IP-based brute-force rate limiting (5 fails -> 15 min lockout)
+     *
+     * @return array{valid: bool, locked: bool, remaining: int}
+     */
+    public static function verify_staff_pin_rate_limited(string $pin): array {
+        $raw_ip            = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+        $ip                = filter_var($raw_ip, FILTER_VALIDATE_IP) ? $raw_ip : '127.0.0.1';
+        $transient_key     = 'shotgun_pin_fails_' . md5($ip);
+        $lockout_transient = 'shotgun_pin_lockout_' . md5($ip);
+
+        if (get_transient($lockout_transient)) {
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                error_log(sprintf('[Shotgun Golf Pro Security] Rejected passcode attempt from locked-out IP %s.', $ip));
+            }
+            return ['valid' => false, 'locked' => true, 'remaining' => 0];
+        }
+
+        $attempts = (int) get_transient($transient_key);
+        $pin      = trim($pin);
+        $expected = trim(self::get_staff_pin());
+
+        if (!empty($expected) && hash_equals($expected, $pin)) {
+            delete_transient($transient_key);
+            delete_transient($lockout_transient);
+            return ['valid' => true, 'locked' => false, 'remaining' => 5];
+        }
+
+        $new_attempts = $attempts + 1;
+        set_transient($transient_key, $new_attempts, 15 * MINUTE_IN_SECONDS);
+        $remaining = max(0, 5 - $new_attempts);
+
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            error_log(sprintf('[Shotgun Golf Pro Security] Failed kiosk passcode attempt from IP %s. Attempt %d of 5.', $ip, $new_attempts));
+        }
+
+        if ($new_attempts >= 5) {
+            set_transient($lockout_transient, 1, 15 * MINUTE_IN_SECONDS);
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                error_log(sprintf('[Shotgun Golf Pro Security] Kiosk terminal locked out for IP %s after 5 consecutive failures.', $ip));
+            }
+            return ['valid' => false, 'locked' => true, 'remaining' => 0];
+        }
+
+        return ['valid' => false, 'locked' => false, 'remaining' => $remaining];
+    }
+
+    /**
      * Check if current user is authorized as staff (via WP role or valid PIN cookie)
      */
     public static function is_staff_authorized(): bool {
-        $cookie_path   = defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/';
-        $cookie_domain = defined('COOKIE_DOMAIN') && COOKIE_DOMAIN ? COOKIE_DOMAIN : '';
-
         // If URL explicitly requests locking (?lock=1 or ?action=lock), engage lock
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only kiosk terminal locking action.
         if (isset($_GET['lock']) || (isset($_GET['action']) && sanitize_key(wp_unslash($_GET['action'])) === 'lock')) {
-            setcookie('golf_staff_auth', '', time() - 3600, $cookie_path, $cookie_domain, is_ssl(), true);
-            setcookie('golf_kiosk_locked', '1', time() + (24 * 3600), $cookie_path, $cookie_domain, is_ssl(), false);
+            self::set_staff_cookie('golf_staff_auth', '', time() - 3600, true);
+            self::set_staff_cookie('golf_kiosk_locked', '1', time() + (24 * 3600), false);
             $_COOKIE['golf_kiosk_locked'] = '1';
             unset($_COOKIE['golf_staff_auth']);
             return false;
@@ -3244,7 +3307,7 @@ class WP_Charity_Golf_Admin {
                 $expected     = self::get_staff_auth_token();
                 if (hash_equals($expected, $cookie_token)) {
                     // Valid unlock token present: clear the locked flag
-                    setcookie('golf_kiosk_locked', '', time() - 3600, $cookie_path, $cookie_domain, is_ssl(), false);
+                    self::set_staff_cookie('golf_kiosk_locked', '', time() - 3600, false);
                     unset($_COOKIE['golf_kiosk_locked']);
                     return true;
                 }
@@ -3276,84 +3339,47 @@ class WP_Charity_Golf_Admin {
             wp_send_json_error(['message' => __('Security check failed. Please refresh the page.', 'shotgun-golf-pro')]);
         }
 
-        // IP-based Rate Limiting & Lockout against PIN brute-force (5 attempts / 15 mins)
-        $raw_ip            = sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
-        $ip                = filter_var($raw_ip, FILTER_VALIDATE_IP) ? $raw_ip : '127.0.0.1';
-        $transient_key     = 'shotgun_pin_fails_' . md5($ip);
-        $lockout_transient = 'shotgun_pin_lockout_' . md5($ip);
+        $pin   = trim(sanitize_text_field(wp_unslash($_POST['pin'] ?? '')));
+        $check = self::verify_staff_pin_rate_limited($pin);
 
-        if (get_transient($lockout_transient)) {
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-                error_log(sprintf('[Shotgun Golf Pro Security] Rejected passcode attempt from locked-out IP %s.', $ip));
-            }
+        if ($check['valid']) {
+            $token  = self::get_staff_auth_token();
+            $expire = time() + (24 * 3600); // 24 hours
+
+            // Set authorized auth token
+            self::set_staff_cookie('golf_staff_auth', $token, $expire, true);
+            $_COOKIE['golf_staff_auth'] = $token;
+
+            // Clear the explicit locked flag
+            self::set_staff_cookie('golf_kiosk_locked', '', time() - 3600, false);
+            unset($_COOKIE['golf_kiosk_locked']);
+
+            wp_send_json_success(['message' => __('Passcode verified. Welcome to Operations Kiosk!', 'shotgun-golf-pro')]);
+        }
+
+        if ($check['locked']) {
             wp_send_json_error([
-                'message' => __('Terminal temporarily locked out due to excessive failed passcode attempts. Please wait 15 minutes before retrying or sign in with an administrator account.', 'shotgun-golf-pro'),
+                'message' => __('Too many incorrect passcode attempts. Terminal locked for 15 minutes for security. Please try again later or sign in with an administrator account.', 'shotgun-golf-pro'),
                 'locked'  => true,
             ], 429);
         }
 
-        $attempts = (int) get_transient($transient_key);
-        $pin      = trim(sanitize_text_field(wp_unslash($_POST['pin'] ?? '')));
-        $expected = trim(self::get_staff_pin());
+        $remaining = $check['remaining'];
+        $error_msg = sprintf(
+            /* translators: %d: remaining passcode attempts */
+            _n(
+                'Incorrect passcode. %d attempt remaining before temporary lockout.',
+                'Incorrect passcode. %d attempts remaining before temporary lockout.',
+                $remaining,
+                'shotgun-golf-pro'
+            ),
+            $remaining
+        );
 
-        if (!empty($expected) && hash_equals($expected, $pin)) {
-            delete_transient($transient_key);
-            delete_transient($lockout_transient);
-
-            $token         = self::get_staff_auth_token();
-            $expire        = time() + (24 * 3600); // 24 hours
-            $cookie_path   = defined('COOKIEPATH') && COOKIEPATH ? COOKIEPATH : '/';
-            $cookie_domain = defined('COOKIE_DOMAIN') && COOKIE_DOMAIN ? COOKIE_DOMAIN : '';
-            $is_ssl        = is_ssl();
-
-            // Set authorized auth token
-            setcookie('golf_staff_auth', $token, $expire, $cookie_path, $cookie_domain, $is_ssl, true);
-            $_COOKIE['golf_staff_auth'] = $token;
-
-            // Clear the explicit locked flag
-            setcookie('golf_kiosk_locked', '', time() - 3600, $cookie_path, $cookie_domain, $is_ssl, false);
-            unset($_COOKIE['golf_kiosk_locked']);
-
-            wp_send_json_success(['message' => __('Passcode verified. Welcome to Operations Kiosk!', 'shotgun-golf-pro')]);
-        } else {
-            $new_attempts = $attempts + 1;
-            set_transient($transient_key, $new_attempts, 15 * MINUTE_IN_SECONDS);
-            $remaining = max(0, 5 - $new_attempts);
-
-            if (defined('WP_DEBUG') && WP_DEBUG) {
-                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-                error_log(sprintf('[Shotgun Golf Pro Security] Failed kiosk passcode attempt from IP %s. Attempt %d of 5.', $ip, $new_attempts));
-            }
-
-            if ($new_attempts >= 5) {
-                set_transient($lockout_transient, 1, 15 * MINUTE_IN_SECONDS);
-                if (defined('WP_DEBUG') && WP_DEBUG) {
-                    // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-                    error_log(sprintf('[Shotgun Golf Pro Security] Kiosk terminal locked out for IP %s after 5 consecutive failures.', $ip));
-                }
-                wp_send_json_error([
-                    'message' => __('Too many incorrect passcode attempts. Terminal locked for 15 minutes for security. Please try again later or sign in with an administrator account.', 'shotgun-golf-pro'),
-                    'locked'  => true,
-                ], 429);
-            }
-
-            $error_msg = sprintf(
-                /* translators: %d: remaining passcode attempts */
-                _n(
-                    'Incorrect passcode. %d attempt remaining before temporary lockout.',
-                    'Incorrect passcode. %d attempts remaining before temporary lockout.',
-                    $remaining,
-                    'shotgun-golf-pro'
-                ),
-                $remaining
-            );
-
-            wp_send_json_error([
-                'message'   => $error_msg,
-                'remaining' => $remaining,
-            ]);
-        }
+        wp_send_json_error([
+            'message'   => $error_msg,
+            'remaining' => $remaining,
+        ]);
     }
 
     /**

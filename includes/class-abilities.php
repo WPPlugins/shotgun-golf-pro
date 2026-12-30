@@ -167,7 +167,7 @@ class WP_Charity_Golf_Abilities {
                 ],
             ],
             'execute_callback'    => [__CLASS__, 'execute_seed_demo'],
-            'permission_callback' => [__CLASS__, 'check_manage_permissions'],
+            'permission_callback' => [__CLASS__, 'check_admin_permissions'],
         ]);
 
         // Ability 5: Reset Demo Outing
@@ -188,7 +188,7 @@ class WP_Charity_Golf_Abilities {
                 ],
             ],
             'execute_callback'    => [__CLASS__, 'execute_reset_demo'],
-            'permission_callback' => [__CLASS__, 'check_manage_permissions'],
+            'permission_callback' => [__CLASS__, 'check_admin_permissions'],
         ]);
     }
 
@@ -382,13 +382,49 @@ class WP_Charity_Golf_Abilities {
     }
 
     /**
+     * Sensitive settings keys that must never be returned in plaintext via Abilities API
+     */
+    private const REDACTED_SETTING_KEYS = [
+        'stripe_live_sk',
+        'stripe_test_sk',
+        'stripe_webhook_secret',
+        'paypal_live_secret',
+        'paypal_test_secret',
+        'staff_pin',
+    ];
+
+    /**
+     * Abilities that strictly require WordPress Administrator ('manage_options') capability
+     */
+    private const ADMIN_ONLY_ABILITIES = [
+        'shotgun-golf-pro/get-settings',
+        'shotgun-golf-pro/update-settings',
+        'shotgun-golf-pro/seed-demo',
+        'shotgun-golf-pro/reset-demo',
+    ];
+
+    /**
+     * Redact secret keys from settings array before returning over API
+     */
+    private static function redact_settings(array $settings): array {
+        $safe = $settings;
+        foreach (self::REDACTED_SETTING_KEYS as $key) {
+            if (array_key_exists($key, $safe)) {
+                $safe[$key . '_configured'] = !empty($safe[$key]);
+                unset($safe[$key]);
+            }
+        }
+        return $safe;
+    }
+
+    /**
      * Ability Execution: Get Plugin Settings
      *
      * @param mixed $input Optional ability input array or null.
      */
     public static function execute_get_settings($input = []): array {
         $settings = get_option('shotgun_pro_golf_settings', []);
-        return ['success' => true, 'settings' => $settings];
+        return ['success' => true, 'settings' => self::redact_settings(is_array($settings) ? $settings : [])];
     }
 
     /**
@@ -403,10 +439,17 @@ class WP_Charity_Golf_Abilities {
         if (class_exists('WP_Charity_Golf_Admin')) {
             $sanitized = WP_Charity_Golf_Admin::sanitize_settings($merged);
             update_option('shotgun_pro_golf_settings', $sanitized);
-            return ['success' => true, 'settings' => $sanitized];
+            return ['success' => true, 'settings' => self::redact_settings($sanitized)];
         }
         update_option('shotgun_pro_golf_settings', $merged);
-        return ['success' => true, 'settings' => $merged];
+        return ['success' => true, 'settings' => self::redact_settings($merged)];
+    }
+
+    /**
+     * Permission: Strict Administrator Only (No Kiosk PIN bypass)
+     */
+    public static function check_admin_permissions(): bool {
+        return current_user_can('manage_options');
     }
 
     /**
@@ -498,6 +541,13 @@ class WP_Charity_Golf_Abilities {
     public static function rest_execute_ability(WP_REST_Request $request): WP_REST_Response {
         $ability = sanitize_text_field($request->get_param('ability') ?? '');
         $input   = $request->get_param('input') ?: [];
+
+        if (in_array($ability, self::ADMIN_ONLY_ABILITIES, true) && !self::check_admin_permissions()) {
+            return new WP_REST_Response([
+                'error'   => 'forbidden',
+                'message' => __('Administrator permissions are required for this ability.', 'shotgun-golf-pro'),
+            ], 403);
+        }
 
         if ($ability === 'shotgun-golf-pro/get-tournament-stats') {
             $result = self::execute_get_tournament_stats($input);

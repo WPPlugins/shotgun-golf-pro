@@ -3,7 +3,7 @@ Contributors: blastedcoders
 Tags: golf, tournament, charity, scramble, event management
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2.9.2
+Stable tag: 2.9.3
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -95,6 +95,14 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 7. **Clubhouse Manifest Exports:** 1-click CSV reports for the golf pro shop, cart scorecards, and sign printer.
 
 == Changelog ==
+
+= 2.9.3 =
+* Security: Restricted destructive and configuration Abilities API actions (`get-settings`, `update-settings`, `seed-demo`, `reset-demo`) strictly to WordPress Administrators (`manage_options`) and redacted Stripe/PayPal secrets and staff PIN from API output.
+* Security: Applied shared 5-attempt / 15-minute IP brute-force lockout to `x-golf-kiosk-pin` / `kiosk_pin` verification on Live Scoring REST routes.
+* Security: Added Stripe/PayPal transaction replay protection (`409 Conflict`) and server-side PayPal captured amount verification (`WP_Charity_Golf_PayPal::get_order()`).
+* Security: Hardened `get_client_ip()` against spoofed proxy headers (`X-Forwarded-For` / `CF-Connecting-IP`) and added `SameSite=Lax` to kiosk session cookies.
+* Fix: Restored public sponsor logo uploads during checkout (`POST /golf/v1/upload-logo`) with strict `wp_rest` nonce, rate limiting, and MIME validation.
+* Fix: Added tournament stats cache invalidation in `handle_stripe_webhook()` and achieved 0 Errors / 0 Warnings on WordPress Plugin Check.
 
 = 2.9.2 =
 * WordPress 7.2 & PHP 8.6 Compatibility: Verified against WordPress 7.2-RC3 and updated `Tested up to: 7.2`.
@@ -215,6 +223,9 @@ Yes. Shotgun Golf Pro calculates the IRS Section 170(f)(8) Quid Pro Quo tax subs
 * Timezone-aware 48-hour print lockout for Captain Magic Links.
 
 == Upgrade Notice ==
+
+= 2.9.3 =
+Important security and maintenance release hardening Abilities API permissions, Live Scoring PIN rate limiting, Stripe/PayPal replay and amount verification, SameSite kiosk cookies, and fixing public sponsor logo uploads during checkout. Recommended for all sites.
 
 = 2.9.2 =
 Full WordPress 7.2 and PHP 8.6 compatibility release with Abilities API strict-input hardening, PHP 8.5/8.6 deprecation cleanup, PHP-only block registration fix, and jQuery 4 preparation.

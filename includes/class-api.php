@@ -35,7 +35,7 @@ class WP_Charity_Golf_API {
         register_rest_route( 'golf/v1', '/upload-logo', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'handle_upload_logo'],
-            'permission_callback' => [__CLASS__, 'permission_admin'],
+            'permission_callback' => [__CLASS__, 'permission_public'],
         ] );
         register_rest_route( 'golf/v1', '/stripe-webhook', [
             'methods'             => 'POST',
@@ -50,22 +50,25 @@ class WP_Charity_Golf_API {
     }
 
     /**
-     * Resolve the client IP address with reverse proxy / Cloudflare header awareness and strict IP validation
+     * Resolve the client IP address. Defaults strictly to REMOTE_ADDR to prevent
+     * spoofed proxy header rate-limit bypasses; enable proxy headers explicitly via filter.
      */
     public static function get_client_ip() : string {
         $raw_remote = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1' ) );
         $ip = ( filter_var( $raw_remote, FILTER_VALIDATE_IP ) ? $raw_remote : '127.0.0.1' );
-        if ( !empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
-            $candidate = sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
-            if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
-                $ip = $candidate;
-            }
-        } elseif ( !empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-            $raw_forwarded = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) );
-            $parts = explode( ',', $raw_forwarded );
-            $candidate = trim( $parts[0] );
-            if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
-                $ip = $candidate;
+        if ( apply_filters( 'shotgun_golf_trust_proxy_headers', false, $ip ) ) {
+            if ( !empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
+                $candidate = sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
+                if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
+                    $ip = $candidate;
+                }
+            } elseif ( !empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+                $raw_forwarded = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) );
+                $parts = explode( ',', $raw_forwarded );
+                $candidate = trim( $parts[0] );
+                if ( filter_var( $candidate, FILTER_VALIDATE_IP ) ) {
+                    $ip = $candidate;
+                }
             }
         }
         return ( filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '127.0.0.1' );
@@ -450,6 +453,22 @@ class WP_Charity_Golf_API {
                     'error' => __( 'PayPal order ID is missing.', 'shotgun-golf-pro' ),
                 ], 400);
             }
+            // Replay protection: ensure this PayPal order has not already been redeemed
+            // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            $existing_paypal = get_posts( [
+                'post_type'      => 'golf_registration',
+                'post_status'    => 'any',
+                'meta_key'       => '_golf_paypal_order_id',
+                'meta_value'     => $paypal_order_id,
+                'posts_per_page' => 1,
+                'fields'         => 'ids',
+            ] );
+            // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            if ( !empty( $existing_paypal ) ) {
+                return new WP_REST_Response([
+                    'error' => __( 'This PayPal payment has already been processed for an existing registration.', 'shotgun-golf-pro' ),
+                ], 409);
+            }
             $is_sandbox_paypal = strpos( $paypal_order_id, 'mock_' ) === 0 || strpos( $paypal_order_id, 'SANDBOX_' ) === 0;
             if ( $is_sandbox_paypal ) {
                 if ( !$is_test ) {
@@ -461,10 +480,24 @@ class WP_Charity_Golf_API {
                 $transaction_id = $paypal_order_id;
             } else {
                 $capture_check = WP_Charity_Golf_PayPal::capture_order( $paypal_order_id );
-                // If it was already captured earlier on client-side onApprove, continue, otherwise check error
-                if ( !empty( $capture_check['error'] ) && strpos( $capture_check['error'], 'ORDER_ALREADY_CAPTURED' ) === false ) {
+                if ( !empty( $capture_check['error'] ) && strpos( $capture_check['error'], 'ORDER_ALREADY_CAPTURED' ) !== false ) {
+                    // Already captured client-side onApprove: verify status and amount directly from PayPal API
+                    $capture_check = WP_Charity_Golf_PayPal::get_order( $paypal_order_id );
+                }
+                if ( !empty( $capture_check['error'] ) ) {
                     return new WP_REST_Response([
                         'error' => 'PayPal verification error: ' . $capture_check['error'],
+                    ], 400);
+                }
+                if ( ($capture_check['status'] ?? '') !== 'COMPLETED' ) {
+                    return new WP_REST_Response([
+                        'error' => 'PayPal payment has not been completed.',
+                    ], 400);
+                }
+                $captured_amount = (float) ($capture_check['amount'] ?? 0.0);
+                if ( $captured_amount + 0.01 < $amount_paid ) {
+                    return new WP_REST_Response([
+                        'error' => sprintf( 'PayPal payment amount mismatch. Expected $%s, received $%s.', number_format( $amount_paid, 2 ), number_format( $captured_amount, 2 ) ),
                     ], 400);
                 }
                 $payment_status = 'paid';
@@ -478,6 +511,24 @@ class WP_Charity_Golf_API {
                 ], 403);
             }
             $is_sandbox_intent = empty( $stripe_intent_id ) || strpos( $stripe_intent_id, 'mock_' ) === 0 || strpos( $stripe_intent_id, 'SANDBOX_' ) === 0;
+            if ( !$is_sandbox_intent ) {
+                // Replay protection: ensure this Stripe PaymentIntent has not already been redeemed
+                // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+                $existing_stripe = get_posts( [
+                    'post_type'      => 'golf_registration',
+                    'post_status'    => 'any',
+                    'meta_key'       => '_golf_stripe_intent_id',
+                    'meta_value'     => $stripe_intent_id,
+                    'posts_per_page' => 1,
+                    'fields'         => 'ids',
+                ] );
+                // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+                if ( !empty( $existing_stripe ) ) {
+                    return new WP_REST_Response([
+                        'error' => __( 'This Stripe payment has already been processed for an existing registration.', 'shotgun-golf-pro' ),
+                    ], 409);
+                }
+            }
             if ( $is_sandbox_intent ) {
                 if ( !$is_test ) {
                     return new WP_REST_Response([
@@ -659,7 +710,7 @@ class WP_Charity_Golf_API {
     public static function handle_upload_logo( WP_REST_Request $request ) : WP_REST_Response {
         $raw_nonce = $request->get_header( 'x_wp_nonce' );
         $nonce = ( $raw_nonce ? sanitize_text_field( wp_unslash( $raw_nonce ) ) : '' );
-        if ( $nonce && !wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+        if ( empty( $nonce ) || !wp_verify_nonce( $nonce, 'wp_rest' ) ) {
             return new WP_REST_Response([
                 'error' => 'Security check failed. Please refresh the page.',
             ], 403);
@@ -743,27 +794,35 @@ class WP_Charity_Golf_API {
         $sig_header = sanitize_text_field( wp_unslash( $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '' ) );
         $settings = get_option( 'shotgun_pro_golf_settings', [] );
         $secret = $settings['stripe_webhook_secret'] ?? '';
-        if ( !empty( $secret ) ) {
-            if ( !self::verify_stripe_signature( $payload, $sig_header, $secret ) ) {
-                return new WP_REST_Response([
-                    'error' => 'Invalid webhook signature.',
-                ], 400);
-            }
-            $event = json_decode( $payload, true );
-            if ( !empty( $event['type'] ) && $event['type'] === 'payment_intent.succeeded' ) {
-                $intent = $event['data']['object'] ?? [];
-                $intent_id = $intent['id'] ?? '';
-                if ( $intent_id ) {
-                    // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-                    $existing = get_posts( [
-                        'post_type'      => 'golf_registration',
-                        'meta_key'       => '_golf_stripe_intent_id',
-                        'meta_value'     => $intent_id,
-                        'posts_per_page' => 1,
-                    ] );
-                    // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-                    if ( !empty( $existing ) ) {
-                        update_post_meta( $existing[0]->ID, '_golf_payment_status', 'paid' );
+        if ( empty( $secret ) ) {
+            return new WP_REST_Response([
+                'error' => 'Stripe webhook signing secret is not configured.',
+            ], 400);
+        }
+        if ( !self::verify_stripe_signature( $payload, $sig_header, $secret ) ) {
+            return new WP_REST_Response([
+                'error' => 'Invalid webhook signature.',
+            ], 400);
+        }
+        $event = json_decode( $payload, true );
+        if ( !empty( $event['type'] ) && $event['type'] === 'payment_intent.succeeded' ) {
+            $intent = $event['data']['object'] ?? [];
+            $intent_id = $intent['id'] ?? '';
+            if ( $intent_id ) {
+                // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+                $existing = get_posts( [
+                    'post_type'      => 'golf_registration',
+                    'meta_key'       => '_golf_stripe_intent_id',
+                    'meta_value'     => $intent_id,
+                    'posts_per_page' => 1,
+                ] );
+                // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+                if ( !empty( $existing ) ) {
+                    $reg_id = (int) $existing[0]->ID;
+                    update_post_meta( $reg_id, '_golf_payment_status', 'paid' );
+                    $event_id = (int) get_post_meta( $reg_id, '_golf_event_id', true );
+                    if ( $event_id > 0 ) {
+                        WP_Charity_Golf_CPT::invalidate_event_stats_cache( $event_id );
                     }
                 }
             }
@@ -1916,6 +1975,7 @@ class WP_Charity_Golf_API {
                 $regs[] = $single;
             }
         } else {
+            // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
             $regs = get_posts( [
                 'post_type'   => 'golf_registration',
                 'numberposts' => -1,
@@ -1923,6 +1983,7 @@ class WP_Charity_Golf_API {
                 'meta_key'    => '_golf_event_id',
                 'meta_value'  => $event_id,
             ] );
+            // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
         }
         $recipients = [];
         // keyed by lowercase email => recipient name
